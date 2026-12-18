@@ -460,3 +460,4 @@ th { color: var(--dim); font-weight: 500; }
   #title { position: static; transform: none; }
   #effortpop { top: auto; bottom: 38px; }
 }
+header { display: none !important; }
