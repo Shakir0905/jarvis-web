@@ -1,22 +1,22 @@
-import { S, T, emit, label, switchTo, tabList, unpair, cap } from '../store';
-import { tabDef } from '../tabs';
+import { S, T, emit, label, switchTo, tabGroups, unpair, cap } from '../store';
+import { TAB_ICONS, tabDef } from '../tabs';
 
 // Each tab carries its own accent (registry); project tabs show ▷ while their jobs run and a dot when something needs the owner
 export function Sidebar() {
   return (
     <aside id="side">
       <nav id="tabs">
-        {tabList().map((m, i) => {
-          const c = T.counts[m];
+        {tabGroups().map((g, gi) => <div className="tgrp" key={gi}>{g.map(m => {
+          const c = T.counts[m], i = tabGroups().flat().indexOf(m), d = TAB_ICONS[m];
           return (
             <button key={m} className={'tab' + (m === S.mode ? ' on' : '') + (S.unread[m] ? ' unread' : '')}
               style={{ '--acc': tabDef(m).accent } as React.CSSProperties}
-              title={i < 9 ? `Alt+${i + 1}` : ''} onClick={() => switchTo(m)}>
-              <span className="tl">{label(m)}</span>
+              title={label(m) + (i < 9 ? `  Alt+${i + 1}` : '')} onClick={() => switchTo(m)}>
+              {d ? <svg viewBox="0 0 24 24"><path d={d} /></svg> : <b className="tl">{label(m).slice(0, 2)}</b>}
               {c?.attention ? <i className="tneed" title="Needs you" /> : c?.running ? <i className="trun" title="Running">▷</i> : null}
             </button>
           );
-        })}
+        })}</div>)}
       </nav>
       <Limits />
     </aside>

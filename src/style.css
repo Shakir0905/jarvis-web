@@ -59,16 +59,19 @@ a:hover { text-decoration: underline; }
   background:
     linear-gradient(135deg, color-mix(in srgb, var(--tint) 22%, transparent) 0%, color-mix(in srgb, var(--tint) 7%, transparent) 55%, color-mix(in srgb, var(--tint) 16%, transparent) 100%);
   transition: --tint .15s ease-out; }
-#side { width: 168px; flex: none; display: flex; flex-direction: column; padding: 14px 8px 10px; position: relative; }
-#tabs { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; }
-.tab { text-align: left; padding: 6px 10px 6px 12px; border-radius: 8px; color: var(--dim); position: relative; display: flex; align-items: center; gap: 6px; }
+#side { width: 64px; flex: none; display: flex; flex-direction: column; padding: 14px 8px 10px; position: relative; }
+#tabs { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; align-items: center; }
+.tgrp { display: flex; flex-direction: column; gap: 4px; }
+.tab { width: 40px; height: 40px; border-radius: 10px; color: var(--dim); position: relative; display: flex; align-items: center; justify-content: center; }
+.tab svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.tab .tl { font-size: 12px; }
 .tab .tl { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tab:hover { color: var(--text); background: var(--panel); }
-.tab.on { color: var(--acc); background: var(--panel2); box-shadow: inset 2px 0 0 var(--acc); }
-.tab .trun { font-style: normal; font-size: 9px; color: var(--acc); opacity: .85; animation: pulse2 2s infinite; }
-.tab .tneed { width: 6px; height: 6px; border-radius: 50%; background: var(--alarm); box-shadow: 0 0 6px rgba(255, 106, 61, .7); flex: none; }
+.tab.on { color: var(--acc); background: var(--panel2); box-shadow: 0 0 12px color-mix(in srgb, var(--acc) 25%, transparent); }
+.tab .trun { position: absolute; top: 2px; right: 3px; font-style: normal; font-size: 8px; color: var(--acc); opacity: .85; animation: pulse2 2s infinite; }
+.tab .tneed { position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--alarm); box-shadow: 0 0 6px rgba(255, 106, 61, .7); flex: none; }
 @keyframes pulse2 { 50% { opacity: .35; } }
-.tab.unread { color: var(--text); font-weight: 600; }
+.tab.unread { color: var(--text); }
 
 #ring { width: 48px; height: 48px; margin: 8px auto 0; position: relative; cursor: pointer; border-radius: 50%; transition: box-shadow .3s; }
 #ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }

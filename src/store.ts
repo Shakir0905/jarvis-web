@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { Box, enc, hex, parsePairing, type Pairing } from './crypto';
 import { LS } from './ls';
 import { Relay, type Ev } from './relay';
-import { LOCAL_TABS, TABS, tabDef } from './tabs';
+import { LOCAL_TABS, TABS, TAB_GROUPS, tabDef } from './tabs';
 
 export type Item = { id: string; mine: boolean; text: string; status?: string; replyTo?: string; options?: { title: string; reply: string }[]; photo?: string };
 export type Session = { mode: string; label: string };
@@ -57,8 +57,14 @@ export const chat = (m: string) => (chats[m] ??= LS.get<Item[]>('chat.' + m, [])
 const saveChat = (m: string) => LS.set('chat.' + m, chat(m).slice(-80));
 const saveWaiting = () => LS.set('waiting', S.waiting);
 export const label = (m: string) => S.sessions.find(s => s.mode === m)?.label || tabDef(m).label || (m === FOOD ? 'Food' : m);
-// sidebar order: the bot's sessions, then the app's own tabs (Docs)
-export const tabList = () => [...S.sessions.map(s => s.mode), ...LOCAL_TABS];
+// sidebar order: by type (TAB_GROUPS), unknown sessions at the end; one list per group for the sidebar
+export const tabGroups = () => {
+  const all = [...S.sessions.map(s => s.mode), ...LOCAL_TABS];
+  const known = TAB_GROUPS.map(g => g.filter(m => all.includes(m)));
+  const rest = all.filter(m => !TAB_GROUPS.some(g => g.includes(m)));
+  return [...known, rest].filter(g => g.length);
+};
+export const tabList = () => tabGroups().flat();
 export const viewOf = (m = S.mode) => { const v = tabDef(m).views; return v.includes(S.views[m]) ? S.views[m] : v[0]; };
 export const cap = (s: string) => s ? s[0].toUpperCase() + s.slice(1) : '';
 

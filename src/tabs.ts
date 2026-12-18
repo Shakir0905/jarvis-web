@@ -32,3 +32,26 @@ const FALLBACK: TabDef = { screen: 'chat', accent: '#8fd8ff', views: ['Chat'], c
 export const tabDef = (mode: string): TabDef => TABS[mode] || FALLBACK;
 // tabs the app adds itself (the bot does not list them as sessions)
 export const LOCAL_TABS = ['docs'];
+
+// Sidebar: icons instead of names, grouped by type (assistant, work, life, system); Alt+N and Ctrl+Tab follow this order
+export const TAB_GROUPS: string[][] = [
+  ['bot', 'chat'],
+  ['rvs', 'shelf', 'yasner'],
+  ['jobs', 'finance', 'korzina', 'flat', 'music', 'docs'],
+  ['ubuntu'],
+];
+// 24x24 stroke icons (SVG path data)
+export const TAB_ICONS: Record<string, string> = {
+  bot: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8',
+  chat: 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z',
+  rvs: 'M12 3l8 3v6c0 5-3.5 8-8 9c-4.5-1-8-4-8-9V6z',
+  shelf: 'M5 3h14v18H5zM5 9h14M5 15h14',
+  yasner: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  jobs: 'M4 7h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18',
+  finance: 'M4 6h15a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM3 10h17M15 15h2',
+  korzina: 'M3 4h2l2.4 11h11l2-8H6M9 19.5a1 1 0 1 0 0 .01M17 19.5a1 1 0 1 0 0 .01',
+  flat: 'M3 11l9-7l9 7M5 9.5V20h5v-6h4v6h5V9.5',
+  music: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0M20 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0',
+  docs: 'M14 3H6v18h13V8zM14 3v5h5M9 13h6M9 17h6',
+  ubuntu: 'M4 5h16v14H4zM7 10l3 2l-3 2M12 15h5',
+};
