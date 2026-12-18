@@ -148,7 +148,7 @@ header { display: flex; align-items: center; gap: 14px; height: 48px; flex: none
 .lfoot { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--dim); border-top: 1px solid var(--line); padding-top: 8px; }
 
 /* chat */
-#chat { flex: 1; min-height: 0; overflow-y: auto; padding: 46px 4px 10px; -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 22px, #000 64px); mask-image: linear-gradient(to bottom, transparent 0, transparent 22px, #000 64px); }
+#chat { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 4px 10px; }
 .msg { display: flex; flex-direction: column; max-width: 860px; margin: 0 auto 10px; }
 .msg.mine { align-items: flex-end; }
 .bubble { max-width: 100%; overflow-wrap: anywhere; }
@@ -452,3 +452,11 @@ th { color: var(--dim); font-weight: 500; }
 #title .sub.on { color: var(--text); font-weight: 600; }
 #title .sub.unread { color: var(--text); }
 #title .sub .tneed { position: absolute; top: 0; right: -7px; width: 5px; height: 5px; border-radius: 50%; background: var(--alarm); }
+/* no top bar: sub-tabs and controls sit in the free side gutters of the composer row (wide windows) */
+@media (min-width: 1400px) {
+  main { position: relative; }
+  header { position: absolute; left: 18px; right: 18px; bottom: 14px; height: 48px; z-index: 5; pointer-events: none; }
+  header > * { pointer-events: auto; }
+  #title { position: static; transform: none; }
+  #effortpop { top: auto; bottom: 38px; }
+}
