@@ -116,9 +116,14 @@ export function Composer() {
       if (T.p === p) { T.text = ''; T.p = null; }
       const apply = (tries: number) => {
         const i = ref.current;
-        if (!i || i.value !== v || res === v || lay.current.hold) return;
+        if (!i || res === v || lay.current.hold || !i.value.startsWith(v)) return;
         if (lay.current.anim) { if (tries) window.setTimeout(() => apply(tries - 1), 160); return; }
-        swap(v, res);
+        if (i.value === v) { swap(v, res); return; }
+        // kept typing meanwhile: fix the part that was checked, keep the new tail and the caret
+        const d = res.length - v.length, a = i.selectionStart ?? i.value.length, b = i.selectionEnd ?? a;
+        i.value = res + i.value.slice(v.length);
+        i.setSelectionRange(a + d, b + d);
+        i.dispatchEvent(new Event('input', { bubbles: true }));
       };
       apply(3);
     });
