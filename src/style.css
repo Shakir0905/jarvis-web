@@ -443,3 +443,9 @@ th { color: var(--dim); font-weight: 500; }
   box-shadow: 0 0 16px rgba(94, 196, 255, .25); font-size: 13px; }
 #update:hover { background: rgba(94, 196, 255, .22); }
 #input::-webkit-scrollbar { display: none; }
+/* sub-tabs of the current group in the header (Ctrl+Tab cycles them) */
+#title .sub { color: var(--dim); font-weight: 500; margin: 0 9px; position: relative; }
+#title .sub:hover { color: var(--text); }
+#title .sub.on { color: var(--text); font-weight: 600; }
+#title .sub.unread { color: var(--text); }
+#title .sub .tneed { position: absolute; top: 0; right: -7px; width: 5px; height: 5px; border-radius: 50%; background: var(--alarm); }

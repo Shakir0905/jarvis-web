@@ -1,4 +1,4 @@
-import { S, T, cap, emit, label, refresh, setEffort, setView, viewOf, workOf } from '../store';
+import { S, T, cap, emit, label, refresh, setEffort, setView, switchTo, tabGroups, viewOf, workOf } from '../store';
 import { tabDef } from '../tabs';
 import { Icon } from './Icon';
 
@@ -9,7 +9,10 @@ export function Header() {
   const work = workOf();
   return (
     <header>
-      <div id="title">{label(S.mode)}{work.length > 0 && <i id="spin" key={work.join()} title={work.join("\n")} />}</div>
+      <div id="title">{(tabGroups().find(g => g.includes(S.mode)) || [S.mode]).map(m => m === S.mode
+        ? <span key={m} className="sub on">{label(m)}{work.length > 0 && <i id="spin" key={work.join()} title={work.join("\n")} />}</span>
+        : <button key={m} className={'sub' + (S.unread[m] ? ' unread' : '')} title="Ctrl+Tab" onClick={() => switchTo(m)}>{label(m)}
+            {T.counts[m]?.attention ? <i className="tneed" /> : null}</button>)}</div>
       {def.views.length > 1 && <ViewSwitch views={def.views} />}
       <div className="hright">
         <button className="icon" title="Refresh" onClick={refresh}><Icon n="reload" s={14} /></button>

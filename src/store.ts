@@ -346,6 +346,8 @@ export function settleTab() {
 export function switchTo(m: string) {
   if (m === S.mode) return;
   S.mode = m; LS.set('lastSession', m); LS.set('mode', m);
+  const gi = tabGroups().findIndex(g => g.includes(m));
+  if (gi >= 0) LS.set('groupLast', { ...LS.get<Record<string, string>>('groupLast', {}), [gi]: m });
   delete S.unread[m]; LS.set('unread', S.unread);
   S.pop = '';
   X.view = null;
@@ -360,6 +362,18 @@ export function switchTo(m: string) {
     if (d.cards && Date.now() - cardsAt > 60e3) requestCards();
     tasksTick();
   }, 600);
+}
+// Ctrl+Tab: next sub-tab inside the current group (wraps); Ctrl+1..9: group N, at the sub-tab last open there
+export function cycleSub(step: number) {
+  const g = tabGroups().find(g => g.includes(S.mode));
+  if (!g) return cycleTab(step);
+  switchTo(g[((g.indexOf(S.mode) + step) % g.length + g.length) % g.length]);
+}
+export function jumpGroup(n: number) {
+  const g = tabGroups()[n];
+  if (!g) return;
+  const last = LS.get<Record<string, string>>('groupLast', {})[n];
+  switchTo(g.includes(last) ? last : g[0]);
 }
 export function cycleTab(step: number) {
   const all = tabList();

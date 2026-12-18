@@ -55,3 +55,6 @@ export const TAB_ICONS: Record<string, string> = {
   docs: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4',
   ubuntu: 'M6 5h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM8 10l3 2l-3 2M13 15h3',
 };
+// group icons for the sidebar: assistant, work, life, system
+export const GROUP_ICONS = [TAB_ICONS.bot, 'M12 3l9 5l-9 5l-9-5zM3 13l9 5l9-5', TAB_ICONS.flat, TAB_ICONS.ubuntu];
+export const GROUP_NAMES = ['Assistant', 'Work', 'Life', 'System'];

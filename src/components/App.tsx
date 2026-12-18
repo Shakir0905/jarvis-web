@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { S, cycleTab, emit, escape, setView, settleTab, switchTo, tabList, useStore, viewOf } from '../store';
+import { S, cycleSub, cycleTab, jumpGroup, emit, escape, setView, settleTab, switchTo, tabList, useStore, viewOf } from '../store';
 import { tabDef } from '../tabs';
 import { focusInput } from '../focus';
 import { Pair } from './Pair';
@@ -7,7 +7,7 @@ import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 import { TabScreen } from './Screens';
 
-// Ctrl+B toggles the sidebar. Tab keys: Ctrl+Tab / Ctrl+Shift+Tab and Ctrl+PageDown/PageUp cycle (wrap), Alt+1..9 jumps, Alt+Up/Down steps.
+// Ctrl+B toggles the sidebar. Tabs are grouped: Ctrl+1..9 picks a group, Ctrl+Tab / Ctrl+Shift+Tab cycle inside it; Ctrl+PageDown/PageUp cycle all (wrap), Alt+1..9 jumps, Alt+Up/Down steps.
 // Views of the current tab: Alt+<first letter> (Alt+C chat, Alt+F files, Alt+T tasks, Alt+B balance, Alt+P pipeline),
 // Alt+[ / Alt+] step through them. Esc closes. Codes, not keys: works on the Russian layout too.
 function onKey(e: KeyboardEvent) {
@@ -18,7 +18,8 @@ function onKey(e: KeyboardEvent) {
   const byLetter = e.altKey && !e.ctrlKey && letter ? views.find(v => v[0] === letter) : undefined;
   let done = true;
   if (e.ctrlKey && !e.altKey && !e.shiftKey && e.code === 'KeyB') toggleSide();
-  else if (e.ctrlKey && !e.altKey && e.key === 'Tab') cycleTab(e.shiftKey ? -1 : 1);
+  else if (e.ctrlKey && !e.altKey && e.key === 'Tab') cycleSub(e.shiftKey ? -1 : 1);
+  else if (e.ctrlKey && !e.altKey && !e.shiftKey && digit) jumpGroup(+digit[1] - 1);
   else if (e.ctrlKey && !e.altKey && !e.shiftKey && (e.key === 'PageDown' || e.key === 'PageUp')) cycleTab(e.key === 'PageDown' ? 1 : -1);
   else if (e.altKey && !e.ctrlKey && digit) { const m = tabList()[+digit[1] - 1]; if (m) switchTo(m); }
   else if (e.altKey && !e.ctrlKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) cycleTab(e.key === 'ArrowUp' ? -1 : 1);

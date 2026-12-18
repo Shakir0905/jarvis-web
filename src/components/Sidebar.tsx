@@ -1,22 +1,23 @@
-import { S, T, emit, label, switchTo, tabGroups, unpair, cap } from '../store';
-import { TAB_ICONS, tabDef } from '../tabs';
+import { S, T, emit, jumpGroup, label, tabGroups, unpair, cap } from '../store';
+import { GROUP_ICONS, GROUP_NAMES, TAB_GROUPS, tabDef } from '../tabs';
 
 // Each tab carries its own accent (registry); project tabs show ▷ while their jobs run and a dot when something needs the owner
 export function Sidebar() {
   return (
     <aside id="side">
       <nav id="tabs">
-        {tabGroups().map((g, gi) => <div className="tgrp" key={gi}>{g.map(m => {
-          const c = T.counts[m], i = tabGroups().flat().indexOf(m), d = TAB_ICONS[m];
+        {tabGroups().map((g, gi) => {
+          const n = TAB_GROUPS.findIndex(t => t.includes(g[0])), on = g.includes(S.mode);
+          const need = g.some(m => T.counts[m]?.attention), run = g.some(m => T.counts[m]?.running), unread = g.some(m => S.unread[m]);
           return (
-            <button key={m} className={'tab' + (m === S.mode ? ' on' : '') + (S.unread[m] ? ' unread' : '')}
-              style={{ '--acc': tabDef(m).accent } as React.CSSProperties}
-              title={label(m) + (i < 9 ? `  Alt+${i + 1}` : '')} onClick={() => switchTo(m)}>
-              {d ? <svg viewBox="0 0 24 24"><path d={d} /></svg> : <b className="tl">{label(m).slice(0, 2)}</b>}
-              {c?.attention ? <i className="tneed" title="Needs you" /> : c?.running ? <i className="trun" title="Running">▷</i> : null}
+            <button key={gi} className={'tab' + (on ? ' on' : '') + (unread ? ' unread' : '')}
+              style={{ '--acc': tabDef(on ? S.mode : g[0]).accent } as React.CSSProperties}
+              title={`${GROUP_NAMES[n] ?? label(g[0])}  Ctrl+${gi + 1}`} onClick={() => jumpGroup(gi)}>
+              {n >= 0 ? <svg viewBox="0 0 24 24"><path d={GROUP_ICONS[n]} /></svg> : <b className="tl">{label(g[0]).slice(0, 2)}</b>}
+              {need ? <i className="tneed" title="Needs you" /> : run ? <i className="trun" title="Running">▷</i> : null}
             </button>
           );
-        })}</div>)}
+        })}
       </nav>
       <Limits />
     </aside>
