@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { S, label, sendPhoto, sendText, transcribe } from '../store';
 import { LS } from '../ls';
 import { inputRef } from '../focus';
-import { detect, toggle } from '../layout';
+import { fix } from '../layout';
 import { Icon } from './Icon';
 
 type Att = { jpg: Uint8Array; thumb: string };
@@ -30,7 +30,7 @@ const extOf = (mime: string) => mime.includes('ogg') ? 'ogg' : mime.includes('mp
 // Enter sends, Shift+Enter breaks the line, Tab takes the suggested prompt; the draft is kept per tab.
 // Ctrl+V or drag-drop of an image attaches it (one per tab), sent as a photo with the text as caption.
 // Mic: tap to record, tap to stop; the bot's whisper text lands in the input for review, never sent by itself.
-// Latin text that reads as Russian typed on the English layout is converted after a 700 ms pause; double Shift toggles by hand.
+// Russian typed on the English layout is fixed in the whole text (mixed too) after a 700 ms pause and again right before sending.
 export function Composer() {
   const ref = useRef<HTMLTextAreaElement>(null);
   const mode = useRef(S.mode);
@@ -39,7 +39,7 @@ export function Composer() {
   const att = atts[S.mode];
   const [rec, setRec] = useState<'' | 'rec' | 'busy'>('');
   const recorder = useRef<MediaRecorder | null>(null);
-  const lay = useRef({ timer: 0, hold: false, shift: 0, anim: false });
+  const lay = useRef({ timer: 0, hold: false, anim: false });
   useEffect(() => {
     const over = (e: DragEvent) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); };
     const drop = (e: DragEvent) => {
@@ -95,10 +95,8 @@ export function Composer() {
     L.timer = window.setTimeout(() => {
       const now = ref.current?.value;
       if (now !== v) return;
-      // only the Latin tail after the last Cyrillic text, so typing on after a conversion keeps working
-      const [, head = '', tail = v] = /^([\s\S]*[а-яё][^a-z]*)([a-z][^а-яё]*)$/i.exec(v) || [];
-      const next = detect(tail);
-      if (next) swap(v, head + next);
+      const next = fix(v);
+      if (next !== v) swap(v, next);
     }, 700);
   };
   const insert = (text: string, m: string) => {
@@ -135,7 +133,7 @@ export function Composer() {
   };
   useEffect(() => () => recorder.current?.stop(), []);
   const send = () => {
-    const i = ref.current!, v = i.value;
+    const i = ref.current!, v = lay.current.hold ? i.value : fix(i.value);   // an undone fix is sent as typed
     if (!v.trim() && !att) return;
     i.value = ''; LS.del('draft.' + S.mode); grow();
     clearTimeout(lay.current.timer); lay.current.hold = false;
@@ -163,15 +161,6 @@ export function Composer() {
           autoLayout();
         }}
         onKeyDown={e => {
-          const L = lay.current;
-          if (e.key === 'Shift' && !e.repeat) {
-            if (Date.now() - L.shift < 400 && ref.current!.value) {
-              L.shift = 0; clearTimeout(L.timer); L.hold = true;
-              swap(ref.current!.value, toggle(ref.current!.value));
-            } else L.shift = Date.now();
-            return;
-          }
-          L.shift = 0;
           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); }
           else if (e.key === 'Tab' && !e.ctrlKey && !ref.current!.value && sug) { e.preventDefault(); ref.current!.value = sug; grow(); }
         }} />

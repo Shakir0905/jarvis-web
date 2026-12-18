@@ -1,9 +1,8 @@
-// Wrong keyboard layout: text typed on the English layout that is really Russian ("ghbdtn" -> "привет").
-// Key positions map both ways; detection compares common-bigram and common-word scores of both readings.
+// Wrong keyboard layout: Russian typed on the English layout ("ghbdtn rfr ltkf" -> "привет как дела"), also inside mixed text.
+// Key positions map to Russian letters; detection compares common-bigram and common-word scores of both readings.
 const EN = "qwertyuiop[]asdfghjkl;'zxcvbnm,./`QWERTYUIOP{}ASDFGHJKL:\"ZXCVBNM<>?~@#$^&";
 const RU = 'йцукенгшщзхъфывапролджэячсмитьбю.ёЙЦУКЕНГШЩЗХЪФЫВАПРОЛДЖЭЯЧСМИТЬБЮ,Ё"№;:?';
 const toRu = new Map([...EN].map((c, i) => [c, RU[i]]));
-const toEn = new Map([...RU].map((c, i) => [c, EN[i]]));
 const conv = (s: string, m: Map<string, string>) => [...s].map(c => m.get(c) ?? c).join('');
 
 const RU_BI = new Set(('ст но то на ен ов ни ра во ко по ал ре ли ер от пр ет ос не ан ор го ак ла ка ть ро ва ле ол ит де ог ри ве ом ин те ел ' +
@@ -23,7 +22,7 @@ const RU_W = new Set(('и в не на я что он с как а то это �
   'ему теперь когда даже ну ли если уже или ни быть был до вас опять вам ведь там потом себя ничего может они тут где есть надо для мы ' +
   'тебя их чем была сам без чего раз тоже себе под будет тогда кто этот того потому какой здесь один мой чтобы сейчас можно при после ' +
   'больше через эти нас про много хорошо этой лучше нельзя всегда конечно привет дела спасибо пожалуйста давай сделай нужно проверь ' +
-  'посмотри работает почему сколько сегодня завтра ок ладно тебя зовут слушай').split(' '));
+  'посмотри работает почему сколько сегодня завтра ок ладно тебя зовут слушай же то по что вот').split(' '));
 const EN_W = new Set(('the be to of and a in that have i it for not on with he as you do at this but his by from they we say her she or an will ' +
   'my one all would there their what so up out if about who get which go me when make can like time no just him know take people into year ' +
   'your good some could them see other than then now look only come its over think also back after use two how our work first well way even ' +
@@ -43,22 +42,51 @@ function score(text: string, bi: Set<string>, words: Set<string>, letters: RegEx
   }
   return { s: total ? good / total : 0, common: n ? common / n : 0 };
 }
+const ruScore = (s: string) => score(s, RU_BI, RU_W, /[^а-яё]+/);
+const enScore = (s: string) => score(s, EN_BI, EN_W, /[^a-z]+/);
 
-// Russian reading of a Latin-only text, or null when it is (or may be) real English, a command, a URL or code.
-export function detect(text: string): string | null {
-  const t = text.trim();
-  if (!/^[A-Za-z\s[\];',./`?&!-]+$/.test(t) || (t.match(/[A-Za-z]/g) || []).length < 3) return null;
-  if (/^[/!]|\/\S|www\.|(^|\s)-/.test(t)) return null;
-  const ru = conv(text, toRu);
-  const r = score(ru, RU_BI, RU_W, /[^а-яё]+/), e = score(t, EN_BI, EN_W, /[^a-z]+/);
-  const known = ru.toLowerCase().split(/[^а-яё]+/).filter(Boolean).every(w => RU_W.has(w));
-  if (e.common >= 0.34 || r.s < 0.6 || r.s - e.s < (known ? 0.1 : 0.3)) return null;
-  if (t.replace(/[^A-Za-z]/g, '').length < 5 && !known) return null;  // short: only well-known words
-  return ru;
+// A word that may be Russian on the wrong layout: opening brackets/quotes, the key-mapped core, closing punctuation.
+// Never: Cyrillic, common English, CamelCase, acronyms (CV, LLM), digits/code symbols, paths, files, URLs, `code`, flags.
+const WORD = /^([("«]*)([A-Za-z[\]{};:'"<>,.`~]*?)([.,!?:)"»&^/]*)$/;
+const FILE = /\.(ts|tsx|js|jsx|mjs|py|md|json|sh|txt|ya?ml|toml|css|html?|png|jpe?g|pdf|log|com|ru|org|io|net|dev|app)$/i;
+function candidate(tok: string) {
+  if (/[а-яё]/i.test(tok) || /^[`~/\\-]|:\/\/|^www\./i.test(tok)) return null;
+  const m = WORD.exec(tok);
+  if (!m) return null;
+  const [, lead, core, trail] = m;
+  const lat = core.replace(/[^A-Za-z]/g, '');
+  if (!lat || /\/./.test(trail) || FILE.test(core)) return null;
+  if (/[a-z][A-Z]/.test(core) || (lat.length > 1 && lat === lat.toUpperCase())) return null;
+  if (EN_W.has(core.toLowerCase())) return null;
+  return { lead, core, trail };
 }
 
-// Double Shift: the whole text to the other layout (the dominating alphabet decides the direction).
-export function toggle(text: string) {
-  const cyr = (text.match(/[а-яё]/gi) || []).length, lat = (text.match(/[a-z]/gi) || []).length;
-  return conv(text, cyr > lat ? toEn : toRu);
+// Whole text with every wrong-layout run converted, Russian and real English/code left as they are (same text when nothing to fix).
+export function fix(text: string): string {
+  if (/^\s*[/!$]/.test(text) || text.includes('```')) return text;
+  const toks = text.match(/\s+|`[^`\n]+`|\S+/g) || [];
+  const words = toks.map((t, i) => {
+    const c = candidate(t);
+    if (!c) return null;
+    const ru = conv(c.core, toRu), r = ruScore(ru), e = enScore(c.core);
+    if (c.core.length >= 4 && e.s - r.s > 0.2) return null;   // reads as English: a term inside Russian text
+    return { i, ...c, ru };
+  }).filter(w => w !== null);
+  if (!words.length) return text;
+  const ru = words.map(w => w.ru).join(' '), lat = words.map(w => w.core).join(' ');
+  const r = ruScore(ru), e = enScore(lat);
+  const known = words.every(w => RU_W.has(w.ru.toLowerCase()));
+  if (e.common >= 0.34 || r.s < 0.6 || r.s - e.s < (known ? 0.1 : 0.3)) return text;
+  if (lat.replace(/[^A-Za-z]/g, '').length < 5 && !known) return text;   // short: only well-known words
+  const out = [...toks];
+  for (const w of words) {
+    let ru = w.ru, trail = '';
+    for (const [k, ch] of [...w.trail].entries()) {
+      if (ch === '.' && !k && /[аеёиоуыэюяь]$/i.test(ru)) ru += 'ю';   // "ltkf." = "делаю": the period key is "/"
+      else if (ch === '?') trail += toks.slice(w.i + 1).every(t => !t.trim()) ? '?' : ',';   // a final "?" was meant
+      else trail += ({ '&': '?', '^': ':', '/': '.' } as Record<string, string>)[ch] ?? ch;
+    }
+    out[w.i] = w.lead + ru + trail;
+  }
+  return out.join('');
 }
