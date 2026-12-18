@@ -65,7 +65,7 @@ function parsePairing(s) {
 
 // ---------- relay ----------
 const LIMIT = 3900;
-const FALLBACK_TYPES = new Set(['reply', 'reply_options', 'reply_recovery', 'history', 'effort', 'reply_draft']);
+const FALLBACK_TYPES = new Set(['reply', 'reply_options', 'reply_recovery', 'history', 'effort', 'reply_draft', 'wf_data']);
 
 class Relay {
   constructor(pairing, box, onEvent, onOnline) {
@@ -180,7 +180,8 @@ const chats = {};
 const chat = m => (chats[m] ??= LS.get('chat.' + m, []));
 const saveChat = m => LS.set('chat.' + m, chat(m).slice(-80));
 const saveWaiting = () => LS.set('waiting', S.waiting);
-const label = m => m === 'today' ? 'Today' : (S.sessions.find(s => s.mode === m)?.label || m);
+const label = m => m === 'today' ? 'Today' : m === 'tasks' ? 'Tasks' : (S.sessions.find(s => s.mode === m)?.label || m);
+const isView = m => m === 'today' || m === 'tasks';  // not a session tab
 
 // multipart texts (history, reply, today ...), keyed by type/re/batch; done batches are ignored
 const parts = new Map(), doneBatches = [];
@@ -224,6 +225,7 @@ function onEvent(e) {
     case 'gptLimits': if (e.usage) { S.gptLimits = e.usage; LS.set('gptLimits', e.usage); renderLimits(); } break;
     case 'engine': if (e.engine) { S.engine = e.engine; LS.set('engine', e.engine); } break;
     case 'effort': applyEfforts(e); S.effortPending = null; renderHeader(); renderEffort(); break;
+    case 'wf_data': wfData(e); break;
     case 'ack': case 'live': case 'progress': markAcked(re); break;
     case 'stopped': clearWaiting(re); renderChat(); break;
     case 'error':
@@ -374,7 +376,7 @@ function hashStr(s) {
 async function sendText(text, m = S.mode) {
   text = text.trim();
   if (!text || !relay) return;
-  if (m === 'today') m = S.lastSession;
+  if (isView(m)) m = S.lastSession;
   const id = crypto.randomUUID().toUpperCase();
   chat(m).push({ id, mine: true, text, status: 'sending' });
   S.waiting[id] = { mode: m, at: Date.now(), acked: false, tries: 1, text };
@@ -414,24 +416,25 @@ let switchTimer = 0, todayAt = 0;
 function switchTo(m) {
   if (m === S.mode) return;
   S.mode = m; LS.set('mode', m);
-  if (m !== 'today') { S.lastSession = m; LS.set('lastSession', m); }
+  if (!isView(m)) { S.lastSession = m; LS.set('lastSession', m); }
   delete S.unread[m]; LS.set('unread', S.unread);
   renderAll();
   // one request per settled tab (fast Alt+arrow browsing must not burn the ntfy quota)
   clearTimeout(switchTimer);
   switchTimer = setTimeout(() => {
     if (S.mode === 'today') { if (Date.now() - todayAt > 60e3) { todayAt = Date.now(); relay?.send('today'); } }
-    else relay?.send('switch', { mode: S.mode, layoutSchema: 1 });
+    else if (S.mode !== 'tasks') relay?.send('switch', { mode: S.mode, layoutSchema: 1 });
   }, 600);
   $('#input')?.focus();
 }
 
 function hello() {
   if (!relay) return;
-  relay.send('hello', { layoutSchema: 1, mode: S.mode === 'today' ? S.lastSession : S.mode, replyDrafts: true,
+  relay.send('hello', { layoutSchema: 1, mode: isView(S.mode) ? S.lastSession : S.mode, replyDrafts: true,
     replyFallback: true, uiRevision: 4102444800 });
   todayAt = Date.now();
   relay.send('today');
+  setTimeout(tasksTick, 3000);  // Tasks badge, then every few minutes
 }
 
 function setEffort(engine, level) {
@@ -557,13 +560,14 @@ function msgHTML(text) {
   return h;
 }
 
-function renderAll() { renderTabs(); renderHeader(); renderCards(); renderChat(true); renderLimits(); renderInputHint(); }
+function renderAll() { renderTabs(); renderHeader(); renderCards(); renderChat(true); renderLimits(); renderInputHint(); renderTasks(); xpShow(); if (S.mode === 'tasks') tasksTick(); }
 
 function renderTabs() {
   const nav = $('#tabs');
   if (!nav) return;
-  const items = [{ mode: 'today', label: 'Today' }, ...S.sessions];
-  nav.innerHTML = items.map((s, i) => `<button class="tab${s.mode === S.mode ? ' on' : ''}${S.unread[s.mode] ? ' unread' : ''}${Object.values(S.waiting).some(w => w.mode === s.mode) ? ' busy' : ''}" data-mode="${esc(s.mode)}" title="${i < 9 ? 'Alt+' + (i + 1) : ''}">${esc(s.label)}</button>`).join('');
+  const running = T.data?.running?.length || 0, needs = (T.data?.needs?.length || 0) + (T.data?.failed?.length || 0);
+  const items = [{ mode: 'today', label: 'Today' }, { mode: 'tasks', label: 'Tasks', count: running, alert: needs }, ...S.sessions];
+  nav.innerHTML = items.map((s, i) => `<button class="tab${s.mode === S.mode ? ' on' : ''}${S.unread[s.mode] ? ' unread' : ''}${Object.values(S.waiting).some(w => w.mode === s.mode) ? ' busy' : ''}" data-mode="${esc(s.mode)}" title="${i < 9 ? 'Alt+' + (i + 1) : ''}">${esc(s.label)}${s.count ? `<span class="cnt">${s.count}</span>` : ''}${s.alert ? `<span class="cnt alert">${s.alert}</span>` : ''}</button>`).join('');
 }
 
 function renderHeader() {
@@ -592,7 +596,7 @@ function renderCards() {
   const box = $('#cards');
   if (!box) return;
   const today = S.mode === 'today';
-  const list = S.cards.filter(c => today ? !c.home : c.home === S.mode)
+  const list = S.mode === 'tasks' ? [] : S.cards.filter(c => today ? !c.home : c.home === S.mode)
     .filter(c => !(c.id === 'app-update' || c.food));
   list.sort((a, b) => (b.wide ? 1 : 0) - (a.wide ? 1 : 0));
   box.innerHTML = list.map(cardHTML).join('');
@@ -628,7 +632,7 @@ function nearBottom(el) { return el.scrollHeight - el.scrollTop - el.clientHeigh
 function renderChat(forceBottom = false) {
   const box = $('#chat');
   if (!box) return;
-  const today = S.mode === 'today';
+  const today = isView(S.mode);
   $('#chatwrap').hidden = today;
   if (today) return;
   const stick = forceBottom || nearBottom(box);
@@ -659,7 +663,7 @@ function renderInputHint() {
   const i = $('#input');
   if (!i) return;
   const sug = S.suggestions[S.mode];
-  i.placeholder = sug ? `${sug}  ·  Tab` : (S.mode === 'today' ? `Message ${label(S.lastSession)}` : 'Message');
+  i.placeholder = sug ? `${sug}  ·  Tab` : (isView(S.mode) ? `Message ${label(S.lastSession)}` : 'Message');
 }
 
 function renderLimits() {
@@ -748,7 +752,7 @@ function bind() {
       LS.del('pairing'); S.pairing = null; relay?.stop(); relay = null; $('#limitspop').hidden = true; showPairing();
     }
   };
-  $('#refresh').onclick = () => { hello(); if (S.mode !== 'today') relay?.send('switch', { mode: S.mode, layoutSchema: 1 }); };
+  $('#refresh').onclick = () => { hello(); if (!isView(S.mode)) relay?.send('switch', { mode: S.mode, layoutSchema: 1 }); if (S.mode === 'tasks') tasksPoll(); };
   document.addEventListener('click', e => {
     if (!e.target.closest('.pop')) { $('#effortpop').hidden = true; $('#limitspop').hidden = true; closeSheet(); }
   });
@@ -787,12 +791,12 @@ function bind() {
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') { $('#effortpop').hidden = true; $('#limitspop').hidden = true; closeSheet(); }
     if (e.altKey && /^[1-9]$/.test(e.key)) {
-      const all = ['today', ...S.sessions.map(s => s.mode)];
+      const all = ['today', 'tasks', ...S.sessions.map(s => s.mode)];
       const m = all[+e.key - 1];
       if (m) { e.preventDefault(); switchTo(m); }
     }
     if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
-      const all = ['today', ...S.sessions.map(s => s.mode)];
+      const all = ['today', 'tasks', ...S.sessions.map(s => s.mode)];
       const i = all.indexOf(S.mode) + (e.key === 'ArrowUp' ? -1 : 1);
       if (all[i]) { e.preventDefault(); switchTo(all[i]); }
     }
@@ -839,7 +843,7 @@ switchTo = function (m) {
 };
 
 window.addEventListener('DOMContentLoaded', () => {
-  bind();
+  bind(); bindXP();
   const hash = decodeURIComponent(location.hash.slice(1));
   if (hash.startsWith('golos:')) { history.replaceState(null, '', location.pathname); pairWith(hash); }
   else connect();

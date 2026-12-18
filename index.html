@@ -11,6 +11,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="style.css">
 <script src="app.js" defer></script>
+<script src="panels.js" defer></script>
 </head>
 <body>
 <div class="haze"></div>
@@ -34,12 +35,14 @@
     <header>
       <div id="title"></div>
       <div class="hright">
+        <button id="filesbtn" class="icon" title="Files and changes" hidden><svg viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v11H3z"/></svg></button>
         <button id="refresh" class="icon" title="Refresh">↻</button>
         <button id="bolt" class="icon pop" title="Effort"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span></span></button>
         <div id="effortpop" class="popover pop" hidden></div>
       </div>
     </header>
     <div id="cards" hidden></div>
+    <div id="tasksview" hidden></div>
     <div id="chatwrap">
       <div id="chat"></div>
     </div>
@@ -48,6 +51,7 @@
       <button id="send" class="icon" title="Send">▷</button>
     </div>
   </main>
+  <aside id="xp" hidden></aside>
 </section>
 </body>
 </html>
