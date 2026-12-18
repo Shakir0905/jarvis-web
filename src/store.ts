@@ -262,7 +262,8 @@ export async function sendText(text: string, m = S.mode) {
   chat(m).push({ id, mine: true, text, status: 'sending' });
   S.waiting[id] = { mode: m, at: Date.now(), acked: false, tries: 1, text };
   saveChat(m); saveWaiting();
-  if (m !== S.mode) switchTo(m); else S.forceBottom = true;
+  if (m !== S.mode) switchTo(m);
+  S.forceBottom = true;
   if (viewOf(m) !== 'Chat' && tabDef(m).views.includes('Chat')) setView('Chat', m);
   emit();
   const ok = await relay.send('msg', { text, mode: m, replyDrafts: true, replyFallback: true }, { durable: true, id });
@@ -285,7 +286,8 @@ export async function sendPhoto(jpg: Uint8Array, thumb: string, caption: string,
   chat(m).push({ id, mine: true, text: photoText(caption), status: 'sending', photo: thumb });
   S.waiting[id] = { mode: m, at: Date.now(), acked: false, tries: 1, text: caption, photo: 'jpg' };
   saveChat(m); saveWaiting();
-  if (m !== S.mode) switchTo(m); else S.forceBottom = true;
+  if (m !== S.mode) switchTo(m);
+  S.forceBottom = true;
   if (viewOf(m) !== 'Chat' && tabDef(m).views.includes('Chat')) setView('Chat', m);
   emit();
   const ok = await relay.send('photo', { ext: 'jpg', text: caption, mode: m, replyDrafts: true, replyFallback: true }, { attachment: jpg, durable: true, id });
@@ -325,16 +327,24 @@ export function stopRequest(id: string) {
   clearWaiting(id); delete S.drafts[id]; emit();
 }
 
-let switchTimer = 0, cardsAt = 0;
+let switchTimer = 0, settleTimer = 0, cardsAt = 0;
 function requestCards() { cardsAt = Date.now(); relay?.send('today'); }
+// the tab shows its cached data at once; loads wait until the tab settles (Ctrl released or 200 ms idle)
+// so holding Ctrl and tapping Tab only re-renders. The chat keeps its own scroll (Chat.tsx), no forced bottom.
+export function settleTab() {
+  if (!settleTimer) return;
+  clearTimeout(settleTimer); settleTimer = 0;
+  openView(viewOf());
+}
 export function switchTo(m: string) {
   if (m === S.mode) return;
   S.mode = m; LS.set('lastSession', m); LS.set('mode', m);
   delete S.unread[m]; LS.set('unread', S.unread);
-  S.forceBottom = true; S.pop = '';
+  S.pop = '';
   X.view = null;
   emit();
-  openView(viewOf(m));
+  clearTimeout(settleTimer);
+  settleTimer = window.setTimeout(settleTab, 200);
   // one request per settled tab (fast tab browsing must not burn the ntfy quota)
   clearTimeout(switchTimer);
   switchTimer = window.setTimeout(() => {

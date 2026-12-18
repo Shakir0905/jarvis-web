@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import { S, viewOf } from '../store';
 import { tabDef, type Screen } from '../tabs';
 import { Chat } from './Chat';
@@ -25,7 +26,25 @@ const SCREENS: Record<Screen, (view: string, mode: string) => React.ReactNode> =
   chat: talk,
 };
 
+// scroll of every pane but the chat (it keeps its own) per tab + view, put back before paint on return
+const kept: Record<string, Record<string, number>> = {};
+const paneKey = (el: HTMLElement) => el.id ? '#' + el.id : '.' + el.className.split(' ')[0];
+
 export function TabScreen() {
   const def = tabDef(S.mode);
-  return <div className={'screen s-' + def.screen} key={S.mode}>{SCREENS[def.screen](viewOf(), S.mode)}</div>;
+  const view = viewOf();
+  const at = S.mode + '/' + view;
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    for (const [k, top] of Object.entries(kept[at] || {})) {
+      const el = box.current?.querySelector<HTMLElement>(k);
+      if (el) el.scrollTop = top;
+    }
+  }, [at]);
+  const onScroll = (e: React.UIEvent) => {
+    const el = e.target as HTMLElement;
+    if (el.id !== 'chat' && (el.id || typeof el.className === 'string' && el.className)) (kept[at] ||= {})[paneKey(el)] = el.scrollTop;
+  };
+  // keyed by tab: a fresh screen per tab, its entry fades in (style.css .screen)
+  return <div ref={box} className={'screen s-' + def.screen} key={S.mode} onScrollCapture={onScroll}>{SCREENS[def.screen](view, S.mode)}</div>;
 }

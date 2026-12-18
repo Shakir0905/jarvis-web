@@ -3,6 +3,8 @@ import { S, chat, emit, replySendStatus, resend, sendReplyDraft, sendText, stopR
 import { inline, md, mdCached, type Block } from '../md';
 
 const nearBottom = (el: HTMLElement) => el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+// per tab: where the chat was left (null = stuck to the bottom), restored before paint on return
+const kept: Record<string, number | null> = {};
 
 function flash(el: HTMLElement) {
   if (el.tagName === 'BUTTON') { const t = el.textContent; el.textContent = 'Copied'; setTimeout(() => (el.textContent = t), 1200); }
@@ -11,14 +13,18 @@ function flash(el: HTMLElement) {
 
 export function Chat() {
   const box = useRef<HTMLDivElement>(null);
-  const stick = useRef(true);
-  const items = chat(S.mode);
-  const drafts = Object.entries(S.drafts).filter(([, d]) => d.mode === S.mode);
-  const typing = Object.entries(S.waiting).some(([id, w]) => w.mode === S.mode && !S.drafts[id]);
+  const mode = S.mode;
+  const stick = useRef(kept[mode] == null);
+  const restore = useRef(kept[mode]);
+  const items = chat(mode);
+  const drafts = Object.entries(S.drafts).filter(([, d]) => d.mode === mode);
+  const typing = Object.entries(S.waiting).some(([id, w]) => w.mode === mode && !S.drafts[id]);
 
   useLayoutEffect(() => {
     const el = box.current;
     if (el && (S.forceBottom || stick.current)) { el.scrollTop = el.scrollHeight; stick.current = true; }
+    else if (el && restore.current != null) el.scrollTop = restore.current;
+    restore.current = null;
     S.forceBottom = false;
   });
 
@@ -28,7 +34,7 @@ export function Chat() {
   };
 
   return (
-    <div id="chat" ref={box} onScroll={e => (stick.current = nearBottom(e.currentTarget))} onClick={onClick}>
+    <div id="chat" ref={box} onScroll={e => { const el = e.currentTarget; stick.current = nearBottom(el); kept[mode] = stick.current ? null : el.scrollTop; }} onClick={onClick}>
       {items.map((it, i) => <Msg key={it.id + ":" + i} it={it} last={i === items.length - 1} />)}
       {drafts.map(([id, d]) => (
         <div key={'d' + id} className="msg bot draft"><div className="bubble"><Blocks blocks={md(d.text)} /><span className="caret" /></div></div>

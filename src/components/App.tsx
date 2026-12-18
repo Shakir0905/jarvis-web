@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { S, cycleTab, emit, escape, setView, switchTo, tabList, useStore, viewOf } from '../store';
+import { S, cycleTab, emit, escape, setView, settleTab, switchTo, tabList, useStore, viewOf } from '../store';
 import { tabDef } from '../tabs';
 import { focusInput } from '../focus';
 import { Pair } from './Pair';
@@ -42,6 +42,9 @@ function toggleSide() {
   localStorage.setItem('noside', off);
 }
 
+// Ctrl released after Ctrl+Tab browsing: load the tab now instead of waiting for the idle timer
+function onKeyUp(e: KeyboardEvent) { if (e.key === 'Control') settleTab(); }
+
 function onUp(e: MouseEvent) {
   const t = e.target as HTMLElement;
   if (!t.closest('.pop')) { if (S.pop) { S.pop = ''; emit(); } }
@@ -53,14 +56,21 @@ export function App() {
   useStore();
   useEffect(() => {
     window.addEventListener('keydown', onKey, true);
+    window.addEventListener('keyup', onKeyUp, true);
     document.addEventListener('mouseup', onUp);
-    return () => { window.removeEventListener('keydown', onKey, true); document.removeEventListener('mouseup', onUp); };
+    return () => {
+      window.removeEventListener('keydown', onKey, true); window.removeEventListener('keyup', onKeyUp, true);
+      document.removeEventListener('mouseup', onUp);
+    };
   }, []);
   if (!S.pairing) return <Pair />;
+  const def = tabDef(S.mode);
+  // work projects tint the whole main area with their accent (style.css main), the rest stay plain
+  const tint = def.screen === 'project' ? def.accent : 'transparent';
   return (
     <section id="app" className={localStorage.getItem('noside') ? 'noside' : ''}>
       <Sidebar />
-      <main style={{ '--acc': tabDef(S.mode).accent } as React.CSSProperties}>
+      <main style={{ '--acc': def.accent, '--tint': tint } as React.CSSProperties}>
         <Header />
         <TabScreen />
       </main>

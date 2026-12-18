@@ -79,7 +79,14 @@ a:hover { text-decoration: underline; }
 #ring.alarm .arc { stroke: var(--alarm); filter: drop-shadow(0 0 4px rgba(255, 106, 61, .9)); }
 #ring.alarm .arc.s { stroke: rgba(255, 140, 100, .6); }
 
-main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0 18px; }
+main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0 18px;
+  /* work-project tint (App.tsx --tint = accent, transparent elsewhere): a soft glow from the top, a faint one at the bottom */
+  background:
+    radial-gradient(90% 55% at 50% -12%, color-mix(in srgb, var(--tint) 15%, transparent), transparent 72%),
+    radial-gradient(60% 40% at 100% 112%, color-mix(in srgb, var(--tint) 8%, transparent), transparent 70%);
+  transition: --tint .15s ease-out; }
+/* registered so the tint crossfades between tabs instead of snapping */
+@property --tint { syntax: '<color>'; inherits: true; initial-value: transparent; }
 header { display: flex; align-items: center; gap: 14px; height: 48px; flex: none; position: relative; }
 #title { font-size: 15px; font-weight: 600; letter-spacing: .02em; white-space: nowrap;
   position: absolute; left: 50%; transform: translateX(-50%); pointer-events: none; }
@@ -89,7 +96,10 @@ header { display: flex; align-items: center; gap: 14px; height: 48px; flex: none
 .vseg i { font-style: normal; font-size: 10px; }
 .vseg .vrun { color: var(--acc); opacity: .8; }
 .vseg .vneed { min-width: 15px; text-align: center; padding: 0 4px; border-radius: 8px; background: rgba(255, 106, 61, .2); color: #ffb093; }
-.screen { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.screen { flex: 1; min-height: 0; display: flex; flex-direction: column; animation: tabin .14s ease-out; }
+/* a new tab's screen (keyed by tab) eases in from half opacity: never a blank frame */
+@keyframes tabin { from { opacity: .45; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .screen { animation: none; } main { transition: none; } }
 .icon { height: 30px; min-width: 30px; padding: 0 8px; border-radius: 8px; color: var(--dim); display: inline-flex; align-items: center; gap: 5px; }
 .icon:hover { color: var(--ice); background: var(--panel); }
 #bolt .ic { color: var(--acc); filter: drop-shadow(0 0 4px rgba(94, 196, 255, .6)); }
