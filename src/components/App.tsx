@@ -60,7 +60,7 @@ function useUpdate() {
     if (!mine) return;
     const check = () => fetch(import.meta.env.BASE_URL + 'index.html', { cache: 'no-store' }).then(r => r.text())
       .then(h => { const live = /assets\/(index-[\w-]+\.js)/.exec(h)?.[1]; if (live && live !== mine) setReady(true); }, () => {});
-    const t = window.setInterval(check, 60e3);
+    const t = window.setInterval(check, 10e3);
     window.addEventListener('focus', check);
     return () => { clearInterval(t); window.removeEventListener('focus', check); };
   }, []);
