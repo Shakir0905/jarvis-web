@@ -59,7 +59,7 @@ function useUpdate() {
   useEffect(() => {
     const mine = document.querySelector<HTMLScriptElement>('script[src*="assets/index-"]')?.src.split('/').pop();
     if (!mine) return;
-    const check = () => fetch(import.meta.env.BASE_URL + 'index.html', { cache: 'no-store' }).then(r => r.text())
+    const check = () => fetch(import.meta.env.BASE_URL + 'index.html?v=' + Date.now(), { cache: 'no-store' }).then(r => r.text())
       .then(h => { const live = /assets\/(index-[\w-]+\.js)/.exec(h)?.[1]; if (live && live !== mine) setReady(true); }, () => {});
     const t = window.setInterval(check, 10e3);
     window.addEventListener('focus', check);
