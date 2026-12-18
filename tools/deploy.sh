@@ -4,6 +4,8 @@ set -e
 cd "$(dirname "$0")/.."
 npx vite build
 touch dist/.nojekyll
+# local copy on MSI first: instant, no GitHub Pages lag (skipped if MSI is offline)
+rsync -a --delete -e "ssh -o ConnectTimeout=5" dist/ msi:.local/share/jarvis-www/jarvis-web/ && echo "MSI updated" || echo "MSI offline"
 rev=$(git rev-parse --short HEAD)
 tmp=$(mktemp -d)
 cp -r dist/. "$tmp"
