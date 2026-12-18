@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { S, cycleTab, emit, escape, setView, settleTab, switchTo, tabList, useStore, viewOf } from '../store';
 import { tabDef } from '../tabs';
 import { focusInput } from '../focus';
@@ -52,7 +52,23 @@ function onUp(e: MouseEvent) {
   focusInput();
 }
 
+// A newer build is live (index.html points to another bundle): a small pill says Ctrl+R, click reloads
+function useUpdate() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const mine = document.querySelector<HTMLScriptElement>('script[src*="assets/index-"]')?.src.split('/').pop();
+    if (!mine) return;
+    const check = () => fetch(import.meta.env.BASE_URL + 'index.html', { cache: 'no-store' }).then(r => r.text())
+      .then(h => { const live = /assets\/(index-[\w-]+\.js)/.exec(h)?.[1]; if (live && live !== mine) setReady(true); }, () => {});
+    const t = window.setInterval(check, 60e3);
+    window.addEventListener('focus', check);
+    return () => { clearInterval(t); window.removeEventListener('focus', check); };
+  }, []);
+  return ready;
+}
+
 export function App() {
+  const update = useUpdate();
   useStore();
   useEffect(() => {
     window.addEventListener('keydown', onKey, true);
@@ -74,6 +90,7 @@ export function App() {
         <Header />
         <TabScreen />
       </main>
+      {update && <button id="update" onClick={() => location.reload()}>New version · Ctrl+R</button>}
     </section>
   );
 }

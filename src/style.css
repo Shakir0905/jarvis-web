@@ -434,3 +434,9 @@ th { color: var(--dim); font-weight: 500; }
 #input.lay-in, .msg.mine .bubble.lay-in { animation: lay-in .16s ease-out; }
 @keyframes lay-out { to { opacity: 0; transform: translateX(18px); } }
 @keyframes lay-in { from { opacity: 0; transform: translateX(-18px); } }
+
+/* new build live: reload pill */
+#update { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 50; padding: 6px 14px; border-radius: 999px;
+  background: rgba(94, 196, 255, .14); color: var(--ice); border: 1px solid rgba(143, 216, 255, .3); backdrop-filter: blur(8px);
+  box-shadow: 0 0 16px rgba(94, 196, 255, .25); font-size: 13px; }
+#update:hover { background: rgba(94, 196, 255, .22); }
