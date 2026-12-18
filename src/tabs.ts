@@ -15,13 +15,10 @@ export type TabDef = {
 const project = (accent: string): TabDef => ({ screen: 'project', accent, views: ['Chat', 'Files', 'Tasks'], chat: true });
 
 export const TABS: Record<string, TabDef> = {
-  // code projects: Chat | Files (rooted at the project) | Tasks (jobs of this project only)
-  bot: project('#8fd8ff'),
-  shelf: project('#a9e4ff'),
-  rvs: project('#6cc0ff'),
-  yasner: project('#7fdde6'),
-  ubuntu: project('#9cc6ff'),
-  music: project('#a6d2f2'),
+  // work projects only: Chat | Files (rooted at the project) | Tasks (jobs of this project only)
+  shelf: project('#3DDC84'),
+  yasner: project('#4A90FF'),
+  rvs: project('#FF8A3D'),
   // own screens
   korzina: { screen: 'food', accent: '#8ee3cf', views: ['Food'], chat: true, cards: true },
   finance: { screen: 'finance', accent: '#9ff0d2', views: ['Balance', 'Chat'], chat: true, cards: true },

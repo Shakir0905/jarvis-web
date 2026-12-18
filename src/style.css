@@ -405,3 +405,4 @@ th { color: var(--dim); font-weight: 500; }
   #docs.has-sel .dlist, #docs:not(.has-sel) .dprev, #docs:not(.has-sel) .dempty { display: none; }
   .dback { display: inline-block; }
 }
+#app.noside #side { display: none; }

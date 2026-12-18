@@ -7,7 +7,7 @@ import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 import { TabScreen } from './Screens';
 
-// Tab keys: Ctrl+Tab / Ctrl+Shift+Tab and Ctrl+PageDown/PageUp cycle (wrap), Alt+1..9 jumps, Alt+Up/Down steps.
+// Ctrl+B toggles the sidebar. Tab keys: Ctrl+Tab / Ctrl+Shift+Tab and Ctrl+PageDown/PageUp cycle (wrap), Alt+1..9 jumps, Alt+Up/Down steps.
 // Views of the current tab: Alt+<first letter> (Alt+C chat, Alt+F files, Alt+T tasks, Alt+B balance, Alt+P pipeline),
 // Alt+[ / Alt+] step through them. Esc closes. Codes, not keys: works on the Russian layout too.
 function onKey(e: KeyboardEvent) {
@@ -17,7 +17,8 @@ function onKey(e: KeyboardEvent) {
   const views = tabDef(S.mode).views;
   const byLetter = e.altKey && !e.ctrlKey && letter ? views.find(v => v[0] === letter) : undefined;
   let done = true;
-  if (e.ctrlKey && !e.altKey && e.key === 'Tab') cycleTab(e.shiftKey ? -1 : 1);
+  if (e.ctrlKey && !e.altKey && !e.shiftKey && e.code === 'KeyB') toggleSide();
+  else if (e.ctrlKey && !e.altKey && e.key === 'Tab') cycleTab(e.shiftKey ? -1 : 1);
   else if (e.ctrlKey && !e.altKey && !e.shiftKey && (e.key === 'PageDown' || e.key === 'PageUp')) cycleTab(e.key === 'PageDown' ? 1 : -1);
   else if (e.altKey && !e.ctrlKey && digit) { const m = tabList()[+digit[1] - 1]; if (m) switchTo(m); }
   else if (e.altKey && !e.ctrlKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) cycleTab(e.key === 'ArrowUp' ? -1 : 1);
@@ -33,6 +34,12 @@ function onKey(e: KeyboardEvent) {
     if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey && !t.closest?.('input,textarea,select')) focusInput();
   }
   if (done) { e.preventDefault(); e.stopPropagation(); if (e.key !== 'Escape' || !(e.target as HTMLElement).closest?.('.redit')) focusInput(); }
+}
+
+// Ctrl+B hides/shows the tab sidebar (by key code: any layout), remembered across reloads
+function toggleSide() {
+  const off = !document.getElementById('app')?.classList.toggle('noside') ? '' : '1';
+  localStorage.setItem('noside', off);
 }
 
 function onUp(e: MouseEvent) {
@@ -51,7 +58,7 @@ export function App() {
   }, []);
   if (!S.pairing) return <Pair />;
   return (
-    <section id="app">
+    <section id="app" className={localStorage.getItem('noside') ? 'noside' : ''}>
       <Sidebar />
       <main style={{ '--acc': tabDef(S.mode).accent } as React.CSSProperties}>
         <Header />
