@@ -1,12 +1,19 @@
 import { S, T, cap, emit, label, refresh, setEffort, setView, switchTo, tabGroups, viewOf, workOf } from '../store';
 import { tabDef } from '../tabs';
 import { Icon } from './Icon';
+import { useLayoutEffect } from 'react';
 
 // Title (+ a spinning ring while the tab's session answers or its jobs run), the tab's own compact switch (only views the registry gives it), refresh and effort (chat tabs only).
 export function Header() {
   const def = tabDef(S.mode);
   const lvl = S.claudeEfforts[S.mode] || S.efforts.claude || 'auto';
   const work = workOf();
+  // chat text fades out only right behind the names and Effort: hand their widths to the mask in style.css
+  useLayoutEffect(() => {
+    const r = document.documentElement.style, t = document.getElementById('title'), h = document.querySelector('.hright');
+    r.setProperty('--tw', (t ? t.offsetWidth / 2 + 14 : 120) + 'px');
+    r.setProperty('--hw', (h ? (h as HTMLElement).offsetWidth + 14 : 120) + 'px');
+  });
   return (
     <header>
       <div id="title">{(tabGroups().find(g => g.includes(S.mode)) || [S.mode]).map(m => m === S.mode
