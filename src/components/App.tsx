@@ -1,27 +1,31 @@
 import { useEffect } from 'react';
-import { FOOD, S, cycleTab, emit, escape, switchTo, togglePanel, useStore } from '../store';
+import { S, cycleTab, emit, escape, setView, switchTo, tabList, useStore, viewOf } from '../store';
+import { tabDef } from '../tabs';
 import { focusInput } from '../focus';
 import { Pair } from './Pair';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
-import { Chat } from './Chat';
-import { Composer } from './Composer';
-import { FilesPanel } from './FilesPanel';
-import { TasksPanel } from './TasksPanel';
-import { Food } from './Food';
+import { TabScreen } from './Screens';
 
 // Tab keys: Ctrl+Tab / Ctrl+Shift+Tab and Ctrl+PageDown/PageUp cycle (wrap), Alt+1..9 jumps, Alt+Up/Down steps.
-// Alt+T tasks, Alt+F files, Esc closes. Codes, not keys: works on the Russian layout too.
+// Views of the current tab: Alt+<first letter> (Alt+C chat, Alt+F files, Alt+T tasks, Alt+B balance, Alt+P pipeline),
+// Alt+[ / Alt+] step through them. Esc closes. Codes, not keys: works on the Russian layout too.
 function onKey(e: KeyboardEvent) {
   if (!S.pairing) return;
   const digit = /^Digit([1-9])$/.exec(e.code);
+  const letter = /^Key([A-Z])$/.exec(e.code)?.[1];
+  const views = tabDef(S.mode).views;
+  const byLetter = e.altKey && !e.ctrlKey && letter ? views.find(v => v[0] === letter) : undefined;
   let done = true;
   if (e.ctrlKey && !e.altKey && e.key === 'Tab') cycleTab(e.shiftKey ? -1 : 1);
   else if (e.ctrlKey && !e.altKey && !e.shiftKey && (e.key === 'PageDown' || e.key === 'PageUp')) cycleTab(e.key === 'PageDown' ? 1 : -1);
-  else if (e.altKey && !e.ctrlKey && digit) { const s = S.sessions[+digit[1] - 1]; if (s) switchTo(s.mode); }
+  else if (e.altKey && !e.ctrlKey && digit) { const m = tabList()[+digit[1] - 1]; if (m) switchTo(m); }
   else if (e.altKey && !e.ctrlKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) cycleTab(e.key === 'ArrowUp' ? -1 : 1);
-  else if (e.altKey && !e.ctrlKey && e.code === 'KeyT') togglePanel('tasks');
-  else if (e.altKey && !e.ctrlKey && e.code === 'KeyF') togglePanel('files');
+  else if (byLetter && views.length > 1) setView(byLetter);
+  else if (e.altKey && !e.ctrlKey && (e.code === 'BracketLeft' || e.code === 'BracketRight') && views.length > 1) {
+    const i = views.indexOf(viewOf());
+    setView(views[(i + (e.code === 'BracketRight' ? 1 : -1) + views.length) % views.length]);
+  }
   else if (e.key === 'Escape') done = escape();
   else {
     done = false;
@@ -34,7 +38,7 @@ function onKey(e: KeyboardEvent) {
 function onUp(e: MouseEvent) {
   const t = e.target as HTMLElement;
   if (!t.closest('.pop')) { if (S.pop) { S.pop = ''; emit(); } }
-  if (t.closest('input,textarea,select,a,#xp .vbody,#xp .xlist') || getSelection()?.toString()) return;
+  if (t.closest('input,textarea,select,a,.pview,#docs,.pscroll') || getSelection()?.toString()) return;
   focusInput();
 }
 
@@ -49,14 +53,10 @@ export function App() {
   return (
     <section id="app">
       <Sidebar />
-      <main>
+      <main style={{ '--acc': tabDef(S.mode).accent } as React.CSSProperties}>
         <Header />
-        {S.mode === FOOD && <Food />}
-        <Chat />
-        <Composer />
+        <TabScreen />
       </main>
-      {S.panel === 'files' && <FilesPanel />}
-      {S.panel === 'tasks' && <TasksPanel />}
     </section>
   );
 }

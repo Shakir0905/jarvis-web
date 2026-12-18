@@ -1,29 +1,28 @@
 import { useEffect, useRef } from 'react';
-import { S, X, emit, openPanel, xKey, xLoad, xOpen } from '../store';
+import { S, X, emit, xKey, xLoad, xOpen } from '../store';
 import { LS } from '../ls';
 import { ago, diffHTML, fmtSize, highlight, langOf } from '../code';
 import { Icon } from './Icon';
 
-// Read-only files tree, git changes and file/diff viewer of the session's project (bot: core/webfiles.py)
-export function FilesPanel() {
+// Files view of a project tab: read-only tree rooted at the project, git changes and file/diff viewer (bot: core/webfiles.py)
+export function ProjectFiles() {
   const rs = X.roots[S.mode] || [];
   const ri = X.rootIdx[S.mode] ?? 0;
   const setTab = (t: 'files' | 'changes') => { X.tab = t; LS.set('xp.tab', t); emit(); xLoad(t); };
   return (
-    <aside id="xp" className={X.view ? 'wide' : ''}>
+    <section id="xp" className={'pview' + (X.view ? ' wide' : '')}>
       <div className="xh">
         <div className="seg">
           <button className={X.tab === 'files' ? 'on' : ''} onClick={() => setTab('files')}>Files</button>
           <button className={X.tab === 'changes' ? 'on' : ''} onClick={() => setTab('changes')}>Changes</button>
         </div>
         <span className="grow" />
-        <button className="mini" title="Reload" onClick={() => xLoad(X.tab, true)}><Icon n="reload" s={12} /></button>
-        <button className="mini" title="Close (Esc)" onClick={() => openPanel(null)}><Icon n="x" s={12} /></button>
+        {rs.length > 1
+          ? <select id="xproot" value={ri} onChange={e => { X.rootIdx[S.mode] = +e.target.value; X.view = null; emit(); xLoad(X.tab); }}>
+              {rs.map((r, i) => <option key={r} value={i}>{r}</option>)}</select>
+          : rs.length ? <div className="xroot" title={rs[0]}>{rs[0]}</div> : null}
+        <button className="mini" title="Reload" onClick={() => xLoad(X.tab, true)}>↻</button>
       </div>
-      {rs.length > 1
-        ? <select id="xproot" value={ri} onChange={e => { X.rootIdx[S.mode] = +e.target.value; X.view = null; emit(); xLoad(X.tab); }}>
-            {rs.map((r, i) => <option key={r} value={i}>{r}</option>)}</select>
-        : rs.length ? <div className="xroot">{rs[0]}</div> : null}
       <div className="xbody">
         <div className="xlist">
           {X.error && <div className="xnote">{X.error}</div>}
@@ -32,7 +31,7 @@ export function FilesPanel() {
         </div>
         {X.view && <View />}
       </div>
-    </aside>
+    </section>
   );
 }
 

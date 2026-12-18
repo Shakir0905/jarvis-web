@@ -1,13 +1,22 @@
-import { S, emit, switchTo, unpair, cap } from '../store';
+import { S, T, emit, label, switchTo, tabList, unpair, cap } from '../store';
+import { tabDef } from '../tabs';
 
+// Each tab carries its own accent (registry); project tabs show ▷ while their jobs run and a dot when something needs the owner
 export function Sidebar() {
   return (
     <aside id="side">
       <nav id="tabs">
-        {S.sessions.map((s, i) => (
-          <button key={s.mode} className={'tab' + (s.mode === S.mode ? ' on' : '') + (S.unread[s.mode] ? ' unread' : '')}
-            title={i < 9 ? `Alt+${i + 1}` : ''} onClick={() => switchTo(s.mode)}>{s.label}</button>
-        ))}
+        {tabList().map((m, i) => {
+          const c = T.counts[m];
+          return (
+            <button key={m} className={'tab' + (m === S.mode ? ' on' : '') + (S.unread[m] ? ' unread' : '')}
+              style={{ '--acc': tabDef(m).accent } as React.CSSProperties}
+              title={i < 9 ? `Alt+${i + 1}` : ''} onClick={() => switchTo(m)}>
+              <span className="tl">{label(m)}</span>
+              {c?.attention ? <i className="tneed" title="Needs you" /> : c?.running ? <i className="trun" title="Running">▷</i> : null}
+            </button>
+          );
+        })}
       </nav>
       <Limits />
     </aside>

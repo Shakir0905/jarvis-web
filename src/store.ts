@@ -4,21 +4,22 @@ import { useSyncExternalStore } from 'react';
 import { Box, enc, hex, parsePairing, type Pairing } from './crypto';
 import { LS } from './ls';
 import { Relay, type Ev } from './relay';
+import { LOCAL_TABS, TABS, tabDef } from './tabs';
 
 export type Item = { id: string; mine: boolean; text: string; status?: string; replyTo?: string; options?: { title: string; reply: string }[] };
 export type Session = { mode: string; label: string };
 export type Waiting = { mode: string; at: number; acked: boolean; tries: number; text: string; last?: number };
 export type Card = Record<string, any>;
-export type Panel = 'tasks' | 'files' | null;
 
 export const FOOD = 'korzina';
+const cardTab = (home: unknown) => typeof home === 'string' && !!TABS[home]?.cards;
 
 export const S = {
   pairing: LS.get<Pairing | null>('pairing', null),
   pairError: '',
   sessions: LS.get<Session[]>('sessions', []),
   mode: LS.get<string>('lastSession', 'bot'),
-  cards: (LS.get<Card[]>('cards', []) || []).filter(c => c.home === FOOD),   // Food tab only
+  cards: (LS.get<Card[]>('cards', []) || []).filter(c => cardTab(c.home)),   // tabs with cards in the registry
   cardsRevision: LS.get('cardsRevision', 0),
   limits: LS.get<Record<string, any>>('limits', {}),
   gptLimits: LS.get<Record<string, any>>('gptLimits', {}),
@@ -33,12 +34,11 @@ export const S = {
   edits: {} as Record<string, string>,
   effortPending: null as object | null,
   online: false,
-  panel: null as Panel,
+  views: LS.get<Record<string, string>>('views', {}),   // subview per tab (registry views)
   pop: '' as '' | 'effort' | 'limits',
   forceBottom: true,
   food: { status: '', busy: false, req: '', fryer: '', fryerReq: '' },
 };
-if (S.mode === 'today' || S.mode === 'tasks') S.mode = S.sessions[0]?.mode || 'bot';
 
 // ---------- render plumbing ----------
 let version = 0, queued = false;
@@ -56,10 +56,13 @@ const chats: Record<string, Item[]> = {};
 export const chat = (m: string) => (chats[m] ??= LS.get<Item[]>('chat.' + m, []));
 const saveChat = (m: string) => LS.set('chat.' + m, chat(m).slice(-80));
 const saveWaiting = () => LS.set('waiting', S.waiting);
-export const label = (m: string) => S.sessions.find(s => s.mode === m)?.label || (m === FOOD ? 'Food' : m);
+export const label = (m: string) => S.sessions.find(s => s.mode === m)?.label || tabDef(m).label || (m === FOOD ? 'Food' : m);
+// sidebar order: the bot's sessions, then the app's own tabs (Docs)
+export const tabList = () => [...S.sessions.map(s => s.mode), ...LOCAL_TABS];
+export const viewOf = (m = S.mode) => { const v = tabDef(m).views; return v.includes(S.views[m]) ? S.views[m] : v[0]; };
 export const cap = (s: string) => s ? s[0].toUpperCase() + s.slice(1) : '';
 
-// multipart texts (history, reply, today ...), keyed by type/re/batch; done batches are ignored
+// multipart texts (history, reply, cards ...), keyed by type/re/batch; done batches are ignored
 const parts = new Map<string, Record<number, string>>(), doneBatches: string[] = [];
 function assemble(e: Ev): string | null {
   const of = e.of || 1;
@@ -88,7 +91,7 @@ function onEvent(e: Ev) {
         S.sessions = e.sessions.filter((s: Ev) => s.mode && s.mode !== 'docs' && !seen.has(s.mode) && seen.add(s.mode))
           .map((s: Ev) => ({ mode: s.mode, label: s.label || s.mode }));
         LS.set('sessions', S.sessions);
-        if (S.sessions.length && !S.sessions.some(s => s.mode === S.mode)) switchTo(S.sessions[0].mode);
+        if (S.sessions.length && !tabList().includes(S.mode)) switchTo(S.sessions[0].mode);
       }
       if (e.limits && Object.keys(e.limits).length) setLimits(e.limits);
       if (e.gptLimits) { S.gptLimits = e.gptLimits; LS.set('gptLimits', e.gptLimits); }
@@ -102,6 +105,7 @@ function onEvent(e: Ev) {
     case 'engine': if (e.engine) { S.engine = e.engine; LS.set('engine', e.engine); } break;
     case 'effort': applyEfforts(e); S.effortPending = null; break;
     case 'wf_data': wfData(e); return;
+    case 'jobs_data': jobsData(e); return;
     case 'ack': case 'live': case 'progress': markAcked(re); break;
     case 'stopped': clearWaiting(re); break;
     case 'error':
@@ -163,13 +167,13 @@ function onEvent(e: Ev) {
       break;
     }
     case 'today': {
-      // widget cards are not shown; only the Food tab reads its korzina cards (dishes, orders, delivery)
+      // the bot's card payload: only tabs whose registry entry has `cards` read theirs (Food, Finance, Jobs, Flat)
       const text = assemble(e);
       if (text == null || (e.schema ?? 1) !== 1) break;
       const rev = e.revision || 0;
       if (rev && rev < S.cardsRevision) break;
       try {
-        S.cards = (JSON.parse(text) as Card[]).filter(c => c.home === FOOD);
+        S.cards = (JSON.parse(text) as Card[]).filter(c => cardTab(c.home));
         S.cardsRevision = rev;
         LS.set('cards', S.cards); LS.set('cardsRevision', rev);
       } catch {}
@@ -189,7 +193,7 @@ function onEvent(e: Ev) {
       S.food.req = ''; S.food.busy = false;
       const text = e.text || '';
       S.food.status = e.ok ? (!text || e.act === 'start' ? '' : text) : `Failed: ${text}`;
-      todayAt = Date.now(); relay?.send('today');  // new dish/step state comes with the cards
+      requestCards();  // new dish/step state comes with the cards
       break;
     }
     default: return;
@@ -258,6 +262,7 @@ export async function sendText(text: string, m = S.mode) {
   S.waiting[id] = { mode: m, at: Date.now(), acked: false, tries: 1, text };
   saveChat(m); saveWaiting();
   if (m !== S.mode) switchTo(m); else S.forceBottom = true;
+  if (viewOf(m) !== 'Chat' && tabDef(m).views.includes('Chat')) setView('Chat', m);
   emit();
   const ok = await relay.send('msg', { text, mode: m, replyDrafts: true, replyFallback: true }, { durable: true, id });
   if (!ok) {
@@ -291,7 +296,8 @@ export function stopRequest(id: string) {
   clearWaiting(id); delete S.drafts[id]; emit();
 }
 
-let switchTimer = 0, todayAt = 0;
+let switchTimer = 0, cardsAt = 0;
+function requestCards() { cardsAt = Date.now(); relay?.send('today'); }
 export function switchTo(m: string) {
   if (m === S.mode) return;
   S.mode = m; LS.set('lastSession', m); LS.set('mode', m);
@@ -299,33 +305,54 @@ export function switchTo(m: string) {
   S.forceBottom = true; S.pop = '';
   X.view = null;
   emit();
-  if (S.panel === 'files') xLoad(X.tab);
+  openView(viewOf(m));
   // one request per settled tab (fast tab browsing must not burn the ntfy quota)
   clearTimeout(switchTimer);
   switchTimer = window.setTimeout(() => {
-    relay?.send('switch', { mode: S.mode, layoutSchema: 1 });
-    if (S.mode === FOOD && Date.now() - todayAt > 60e3) { todayAt = Date.now(); relay?.send('today'); }
+    const d = tabDef(S.mode);
+    if (d.chat) relay?.send('switch', { mode: S.mode, layoutSchema: 1 });
+    if (d.cards && Date.now() - cardsAt > 60e3) requestCards();
+    tasksTick();
   }, 600);
 }
 export function cycleTab(step: number) {
-  const all = S.sessions.map(s => s.mode);
-  if (!all.length) return;
+  const all = tabList();
   const i = all.indexOf(S.mode);
   switchTo(all[((i < 0 ? 0 : i + step) % all.length + all.length) % all.length]);
 }
 
 export function hello() {
   if (!relay) return;
-  relay.send('hello', { layoutSchema: 1, mode: S.mode, replyDrafts: true, replyFallback: true, uiRevision: 4102444800 });
-  todayAt = Date.now();
-  relay.send('today');
+  const m = tabDef(S.mode).chat ? S.mode : S.sessions[0]?.mode || 'chat';
+  relay.send('hello', { layoutSchema: 1, mode: m, replyDrafts: true, replyFallback: true, uiRevision: 4102444800 });
+  requestCards();
   setTimeout(tasksTick, 3000);
+  openView(viewOf(), true);
 }
 export function refresh() {
   hello();
-  relay?.send('switch', { mode: S.mode, layoutSchema: 1 });
-  if (S.panel === 'tasks') tasksPoll();
-  if (S.panel === 'files') xLoad(X.tab, true);
+  if (tabDef(S.mode).chat) relay?.send('switch', { mode: S.mode, layoutSchema: 1 });
+  const v = viewOf();
+  if (v === 'Tasks') tasksPoll();
+  if (v === 'Files') xLoad(X.tab, true);
+  if (v === 'Pipeline') jobsLoad(true);
+  if (v === 'Balance') budgetLoad(true);
+  if (S.mode === 'docs') docsLoad(true);
+}
+
+// subviews of a tab (Chat | Files | Tasks, Balance | Chat ...): load what the view shows
+export function setView(v: string, m = S.mode) {
+  S.views[m] = v; LS.set('views', S.views);
+  if (m === S.mode) { S.forceBottom = true; openView(v); }
+  emit();
+}
+function openView(v: string, quiet = false) {
+  if (!relay && quiet) return;
+  if (v === 'Files') xLoad(X.tab);
+  else if (v === 'Tasks') tasksTick();
+  else if (v === 'Pipeline') jobsLoad();
+  else if (v === 'Balance') budgetLoad();
+  else if (v === 'Docs') docsLoad();
 }
 
 export function setEffort(engine: string, level: string) {
@@ -412,7 +439,7 @@ async function wfData(e: Ev) {
   } catch (x) { p.reject(x as Error); }
 }
 
-// ---------- files / changes panel ----------
+// ---------- files / changes of the project tab ----------
 export type XView = { kind: 'file' | 'diff' | 'turn'; title: string; loading?: boolean; error?: string; data?: any; path?: string; anchor?: string | null };
 export const X = {
   tab: LS.get<'files' | 'changes'>('xp.tab', 'files'),
@@ -467,58 +494,120 @@ export async function xOpen(kind: XView['kind'], args: { title: string; path?: s
   emit();
 }
 
-// ---------- tasks panel ----------
+// ---------- tasks of the current project tab ----------
+export type TaskData = { running: Ev[]; done: Ev[]; failed: Ev[]; needs: Ev[]; tests: Ev[]; version?: string };
 export const T = {
-  data: LS.get<any>('tasks', null), version: '', timer: 0, error: '', busy: false, at: 0,
-  auto: false,                                   // panel was opened by the app, not by the owner
-  dismissed: LS.get('tasks.dismissed', ''),      // what was on the panel when the owner closed it
+  data: LS.get<Record<string, TaskData>>('tasks.by', {}),
+  counts: LS.get<Record<string, { running: number; attention: number }>>('tasks.counts', {}),
+  timer: 0, error: '', busy: false, at: {} as Record<string, number>,
 };
-// running jobs and things waiting for the owner: the only reason to open the panel unasked
-export function tasksAttention() {
-  const d = T.data;
-  if (!d) return '';
-  return [...(d.running || []).map((r: Ev) => 'r' + r.name), ...(d.needs || []).map((x: Ev) => 'n' + x.text),
-    ...(d.failed || []).map((x: Ev) => 'f' + x.name)].join('|');
-}
-export const tasksNeeds = () => (T.data?.needs?.length || 0) + (T.data?.failed?.length || 0);
+const isProject = (m: string) => tabDef(m).views.includes('Tasks');
 
 export async function tasksPoll() {
-  if (T.busy || !relay) return;
-  T.busy = true; T.at = Date.now();
+  const mode = S.mode;
+  if (T.busy || !relay || !isProject(mode)) return;
+  T.busy = true; T.at[mode] = Date.now();
   try {
-    const d = await wfRequest('wf_tasks', { version: T.version }, 40e3);
-    if (!d.unchanged) { T.data = d; T.version = d.version; LS.set('tasks', d); }
+    const d = await wfRequest('wf_tasks', { mode, version: T.data[mode]?.version || '' }, 40e3);
+    if (!d.unchanged) {
+      T.data[mode] = d; T.counts = d.counts || {};
+      LS.set('tasks.by', T.data); LS.set('tasks.counts', T.counts);
+    }
     T.error = '';
   } catch (e) { T.error = (e as Error).message; }
   T.busy = false;
-  const att = tasksAttention();
-  if (att && att !== T.dismissed && !S.panel) { S.panel = 'tasks'; T.auto = true; }
-  else if (!att && S.panel === 'tasks' && T.auto) S.panel = null;
   emit();
 }
+// visible Tasks: every 30 s; any other project view: every 5 min (badge); ntfy quota is shared with the bot
 export function tasksTick() {
   clearTimeout(T.timer);
-  const visible = S.panel === 'tasks' && !document.hidden;
-  if (visible || Date.now() - T.at > 290e3) tasksPoll();
-  T.timer = window.setTimeout(tasksTick, visible ? 30e3 : 300e3);  // ntfy quota is shared with the bot
+  if (!isProject(S.mode)) return;
+  const visible = viewOf() === 'Tasks' && !document.hidden;
+  if (visible || Date.now() - (T.at[S.mode] || 0) > 290e3) tasksPoll();
+  T.timer = window.setTimeout(tasksTick, visible ? 30e3 : 300e3);
 }
 
-export function openPanel(p: Panel) {
-  if (S.panel === 'tasks' && p !== 'tasks') { T.dismissed = tasksAttention(); LS.set('tasks.dismissed', T.dismissed); }
-  S.panel = p; T.auto = false;
-  if (p === 'tasks') tasksTick();
-  if (p === 'files') xLoad(X.tab);
-  emit();
+// ---------- finance: budget.md of the finance project, read through wf_file ----------
+export const B = { text: LS.get('budget.text', ''), at: 0, error: '', loading: false };
+export async function budgetLoad(force = false) {
+  if (B.loading || (!force && Date.now() - B.at < 300e3) || !relay) return;
+  B.loading = true; emit();
+  try {
+    const d = await wfRequest('wf_file', { mode: 'finance', root: 0, path: 'budget.md' });
+    if (d.text != null) { B.text = d.text; LS.set('budget.text', d.text); B.error = ''; } else B.error = d.note || 'Unavailable';
+    B.at = Date.now();
+  } catch (e) { B.error = (e as Error).message; }
+  B.loading = false; emit();
 }
-export const togglePanel = (p: Exclude<Panel, null>) => openPanel(S.panel === p ? null : p);
 
-// Esc: the innermost open thing closes first (popover, file view, side panel, then a page hook like Food's back)
+// ---------- jobs: Job Hunt catalogue (jobs_list, encrypted attachment bound to the request id) ----------
+export const J = { list: LS.get<Ev[] | null>('jobs.list', null), version: LS.get('jobs.version', ''), at: 0, error: '', loading: false };
+const jobsPending = new Map<string, { resolve: (v: any) => void; reject: (e: Error) => void; t: number }>();
+export async function jobsLoad(force = false) {
+  if (J.loading || (!force && Date.now() - J.at < 120e3) || !relay) return;
+  const r = relay, id = crypto.randomUUID().toUpperCase();
+  J.loading = true; emit();
+  try {
+    const d: any = await new Promise((resolve, reject) => {
+      const t = window.setTimeout(() => { jobsPending.delete(id); reject(new Error('No answer, try again')); }, 60e3);
+      jobsPending.set(id, { resolve, reject, t });
+      r.send('jobs_list', { version: J.version }, { id }).then(ok => {
+        if (!ok && jobsPending.has(id)) { clearTimeout(t); jobsPending.delete(id); reject(new Error('Relay unavailable')); }
+      });
+    });
+    if (d) { J.list = d.list; J.version = d.version; LS.set('jobs.list', d.list); LS.set('jobs.version', d.version); }
+    J.at = Date.now(); J.error = '';
+  } catch (e) { J.error = (e as Error).message; }
+  J.loading = false; emit();
+}
+async function jobsData(e: Ev) {
+  const p = jobsPending.get(e.re);
+  if (!p) return;
+  jobsPending.delete(e.re); clearTimeout(p.t);
+  try {
+    if (e.error) throw new Error(e.error);
+    if (e.unchanged) return p.resolve(null);
+    if (!e.url || !/^https:\/\//.test(e.url)) throw new Error('Bad attachment');
+    const r = await fetch(e.url, { cache: 'no-store' });
+    if (!r.ok) throw new Error('Download failed');
+    const box = await Box.make(S.pairing!.key);
+    const raw = await box.decrypt(new Uint8Array(await r.arrayBuffer()), enc.encode('jobs:' + e.re));
+    p.resolve({ list: JSON.parse(new TextDecoder().decode(raw)), version: e.version || '' });
+  } catch (x) { p.reject(x as Error); }
+}
+
+// ---------- docs: the Docs store (wf_docs list, wf_doc file) ----------
+export const D = { docs: null as Ev[] | null, at: 0, error: '', loading: false, sel: '', q: '' };
+export async function docsLoad(force = false) {
+  if (D.loading || (!force && Date.now() - D.at < 300e3) || !relay) return;
+  D.loading = true; emit();
+  try { D.docs = (await wfRequest('wf_docs', {}, 60e3)).docs; D.at = Date.now(); D.error = ''; }
+  catch (e) { D.error = (e as Error).message; }
+  D.loading = false; emit();
+}
+// the tab is opened inside the click (popup blockers), filled once the file arrives; no tab: download instead
+export async function docOpen(file: Ev) {
+  const w = window.open('', '_blank');
+  let d;
+  try { d = await wfRequest('wf_doc', { file: file.id }, 90e3); } catch (e) { w?.close(); throw e; }
+  const bin = atob(d.b64), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const type = d.kind === 'pdf' ? 'application/pdf' : 'image/jpeg';
+  const url = URL.createObjectURL(new Blob([u8], { type }));
+  if (w) w.location.href = url;
+  else Object.assign(document.createElement('a'), { href: url, download: file.id }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 300e3);
+}
+
+// Esc: the innermost open thing closes first (popover, file view, a tab's page hook, then back to the tab's first view)
 export const escHooks: (() => boolean)[] = [];
 export function escape() {
   if (S.pop) S.pop = '';
-  else if (S.panel === 'files' && X.view) X.view = null;
-  else if (S.panel) { openPanel(null); return true; }
-  else return escHooks.some(f => f());
+  else if (viewOf() === 'Files' && X.view) X.view = null;
+  else if (escHooks.some(f => f())) return true;
+  else if (S.mode === 'docs' && D.sel) D.sel = '';
+  else if (viewOf() !== tabDef(S.mode).views[0]) { setView(tabDef(S.mode).views[0]); return true; }
+  else return false;
   emit();
   return true;
 }
@@ -556,9 +645,9 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) hiddenAt = Date.now();
   else {
     if (hiddenAt && Date.now() - hiddenAt > 120e3) hello();
-    if (S.panel === 'tasks') tasksTick();
+    tasksTick();
   }
 });
 // running-job progress and cooking timers move without events
-setInterval(() => { if (S.panel === 'tasks' && T.data?.running?.length) emit(); }, 5000);
+setInterval(() => { if (viewOf() === 'Tasks' && T.data[S.mode]?.running?.length) emit(); }, 5000);
 setInterval(() => { if (S.mode === FOOD && S.cards.some(c => c.food?.cook?.end)) emit(); }, 1000);

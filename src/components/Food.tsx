@@ -30,7 +30,7 @@ let saved: Page = { p: 'home' };  // survives tab switches
 export function Food() {
   const [page, setPage] = useState<Page>(saved);
   const go = (to: Page) => { saved = to; setPage(to); };
-  const cards = S.cards;
+  const cards = S.cards.filter(c => c.home === FOOD);
   const food = cards.find(c => c.food)?.food || {};
   const orders = cards.find(c => c.id === 'korzina-orders');
   const delivery = cards.find(c => c.id === 'korzina-delivery');

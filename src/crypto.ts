@@ -31,8 +31,11 @@ export class Box {
     out.set(iv); out.set(ct, 12);
     return out;
   }
-  async decrypt(u8: Uint8Array) {
-    return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u8.subarray(0, 12) as BufferSource }, this.key, u8.subarray(12) as BufferSource));
+  // aad: binding of a bot attachment to its request (jobs:<id>, docs:<id>)
+  async decrypt(u8: Uint8Array, aad?: Uint8Array) {
+    const alg: AesGcmParams = { name: 'AES-GCM', iv: u8.subarray(0, 12) as BufferSource };
+    if (aad) alg.additionalData = aad as BufferSource;
+    return new Uint8Array(await crypto.subtle.decrypt(alg, this.key, u8.subarray(12) as BufferSource));
   }
   async seal(obj: unknown) {
     return b64e(await this.encrypt(await through(enc.encode(JSON.stringify(obj)), new CompressionStream('deflate-raw'))));

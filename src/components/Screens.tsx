@@ -1,0 +1,30 @@
+import { S, viewOf } from '../store';
+import { tabDef, type Screen } from '../tabs';
+import { Chat } from './Chat';
+import { Composer } from './Composer';
+import { Food } from './Food';
+import { ProjectFiles } from './FilesPanel';
+import { ProjectTasks } from './TasksPanel';
+import { FinanceBalance } from './Finance';
+import { JobsPipeline, JobsStatus } from './Jobs';
+import { Docs } from './Docs';
+import { CardStrip, CardTiles, cardsOf } from './Cards';
+
+// Screen kind (tabs.ts registry) -> what the tab shows in its current view.
+const talk = <><Chat /><Composer /></>;
+const SCREENS: Record<Screen, (view: string, mode: string) => React.ReactNode> = {
+  // code projects: Chat | Files | Tasks
+  project: v => v === 'Files' ? <ProjectFiles /> : v === 'Tasks' ? <ProjectTasks /> : talk,
+  food: () => <><Food />{talk}</>,
+  finance: v => v === 'Balance' ? <FinanceBalance /> : <><CardStrip cards={cardsOf('finance')} />{talk}</>,
+  jobs: v => v === 'Pipeline' ? <JobsPipeline /> : <><JobsStatus />{talk}</>,
+  // a tab with only its cards as data (Flat): tiles above the chat; give it its own kind once it has a data source
+  cards: (_, m) => <><div className="ctop"><CardTiles cards={cardsOf(m)} mode={m} /></div>{talk}</>,
+  docs: () => <Docs />,
+  chat: () => talk,
+};
+
+export function TabScreen() {
+  const def = tabDef(S.mode);
+  return <div className={'screen s-' + def.screen} key={S.mode}>{SCREENS[def.screen](viewOf(), S.mode)}</div>;
+}

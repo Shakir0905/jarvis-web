@@ -1,26 +1,42 @@
-import { S, cap, emit, label, refresh, setEffort, tasksNeeds, togglePanel } from '../store';
+import { S, T, cap, emit, label, refresh, setEffort, setView, viewOf } from '../store';
+import { tabDef } from '../tabs';
 import { Icon } from './Icon';
 
+// Title, the tab's own compact switch (only views the registry gives it), refresh and effort (chat tabs only).
 export function Header() {
+  const def = tabDef(S.mode);
   const lvl = S.claudeEfforts[S.mode] || S.efforts.claude || 'auto';
-  const needs = tasksNeeds();
   return (
     <header>
       <div id="title">{label(S.mode)}</div>
+      {def.views.length > 1 && <ViewSwitch views={def.views} />}
       <div className="hright">
-        <button className={'icon' + (S.panel === 'tasks' ? ' on' : '')} title="Tasks (Alt+T)" onClick={() => togglePanel('tasks')}>
-          <Icon n="tasks" s={15} />{needs > 0 && <span className="need">{needs}</span>}</button>
-        <button className={'icon' + (S.panel === 'files' ? ' on' : '')} title="Files and changes (Alt+F)" onClick={() => togglePanel('files')}>
-          <Icon n="folder" s={15} /></button>
         <button className="icon" title="Refresh" onClick={refresh}><Icon n="reload" s={14} /></button>
-        <div className="pop">
+        {def.chat && <div className="pop">
           <button id="bolt" className={'icon' + (S.effortPending ? ' pending' : '')} title={`Effort · ${label(S.mode)}`}
             onClick={() => { S.pop = S.pop === 'effort' ? '' : 'effort'; emit(); }}>
             <Icon n="bolt" s={14} fill /><span>{cap(lvl)}</span></button>
           {S.pop === 'effort' && <Effort />}
-        </div>
+        </div>}
       </div>
     </header>
+  );
+}
+
+// Alt+C / Alt+F / Alt+T (or Alt+[ / Alt+]) switch views; Tasks shows ▷ n while jobs run and the count of things needing the owner
+function ViewSwitch({ views }: { views: string[] }) {
+  const cur = viewOf();
+  const c = T.counts[S.mode];
+  return (
+    <div className="seg vseg" role="tablist">
+      {views.map(v => (
+        <button key={v} role="tab" className={v === cur ? 'on' : ''} title={`${v} (Alt+${v[0]})`} onClick={() => setView(v)}>
+          {v}
+          {v === 'Tasks' && c?.running ? <i className="vrun">▷ {c.running}</i> : null}
+          {v === 'Tasks' && c?.attention ? <i className="vneed">{c.attention}</i> : null}
+        </button>
+      ))}
+    </div>
   );
 }
 
