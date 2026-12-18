@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { S, chat, emit, replySendStatus, resend, sendReplyDraft, sendText, stopRequest, type Item } from '../store';
+import { S, chat, emit, fixText as remoteFix, replySendStatus, resend, sendReplyDraft, sendText, stopRequest, type Item } from '../store';
 import { inline, md, mdCached, type Block } from '../md';
 import { fix } from '../layout';
 
@@ -11,6 +11,20 @@ const kept: Record<string, number | null> = {};
 const fixed = new Map<string, string>();
 const fixText = (t: string) => { let v = fixed.get(t); if (v === undefined) fixed.set(t, v = fix(t)); return v; };
 const seen: Record<string, Set<string>> = {};
+// after sending, the bot's Claude fixes typos too (a few seconds); results kept across reloads, one request per text
+const typoKey = 'typofix';
+const typo: Record<string, string> = (() => { try { return JSON.parse(localStorage.getItem(typoKey) || '{}'); } catch { return {}; } })();
+const asked = new Set<string>();
+function askTypo(t: string, done: () => void) {
+  if (t in typo || asked.has(t) || !/[а-яё]/i.test(t) || t.trim().length < 6 || t.length > 1500) return;
+  asked.add(t);
+  remoteFix(t).then(res => {
+    typo[t] = res;
+    const keys = Object.keys(typo); if (keys.length > 400) keys.slice(0, 100).forEach(k => delete typo[k]);
+    try { localStorage.setItem(typoKey, JSON.stringify(typo)); } catch { /* full */ }
+    if (res !== t) done();
+  }, () => asked.delete(t));
+}
 
 function flash(el: HTMLElement) {
   if (el.tagName === 'BUTTON') { const t = el.textContent; el.textContent = 'Copied'; setTimeout(() => (el.textContent = t), 1200); }
@@ -69,8 +83,11 @@ function Msg({ it, last, fresh }: { it: Item; last: boolean; fresh: boolean }) {
 
 // the same slide as the composer: the text as typed slides out to the right, the fixed one slides back in
 function Mine({ it, w, fresh }: { it: Item; w: boolean; fresh: boolean }) {
-  const text = fixText(it.text);
+  const base = fixText(it.text);
+  const [, bump] = useState(0);
+  const text = typo[base] ?? base;
   const [stage, setStage] = useState<'' | 'out' | 'in'>(() => fresh && text !== it.text ? 'out' : '');
+  useEffect(() => { if (fresh) askTypo(base, () => { bump(n => n + 1); setStage('out'); }); }, [base]);
   useEffect(() => {
     seen[S.mode]?.add(it.text);
     if (!stage) return;

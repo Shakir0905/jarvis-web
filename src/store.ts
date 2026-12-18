@@ -475,13 +475,13 @@ export function transcribe(audio: Uint8Array, ext: string): Promise<string> {
     });
   });
 }
-// Composer typo fix: the bot's DeepSeek flash returns the text with wrong layout and typos fixed (the input itself on failure).
+// Typo fix: the bot's Claude (sonnet CLI) returns the text with wrong layout and typos fixed (the input itself on failure).
 export function fixText(text: string): Promise<string> {
   if (!relay) return Promise.reject(new Error('Offline'));
   const r = relay;
   const id = crypto.randomUUID().toUpperCase();
   return new Promise((resolve, reject) => {
-    const t = window.setTimeout(() => { wfPending.delete(id); reject(new Error('No answer')); }, 12e3);
+    const t = window.setTimeout(() => { wfPending.delete(id); reject(new Error('No answer')); }, 30e3);
     wfPending.set(id, { resolve, reject, t });
     r.send('fixtext', { text, mode: S.mode }, { id }).then(ok => {
       if (!ok && wfPending.has(id)) { clearTimeout(t); wfPending.delete(id); reject(new Error('Relay unavailable')); }
