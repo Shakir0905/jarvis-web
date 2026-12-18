@@ -546,18 +546,19 @@ export async function xOpen(kind: XView['kind'], args: { title: string; path?: s
   emit();
 }
 
-// ---------- tasks of the current project tab ----------
+// ---------- background work of the current tab (Tasks list, sidebar ▷, header spinner) ----------
 export type TaskData = { running: Ev[]; done: Ev[]; failed: Ev[]; needs: Ev[]; tests: Ev[]; version?: string };
 export const T = {
   data: LS.get<Record<string, TaskData>>('tasks.by', {}),
   counts: LS.get<Record<string, { running: number; attention: number }>>('tasks.counts', {}),
   timer: 0, error: '', busy: false, at: {} as Record<string, number>,
 };
-const isProject = (m: string) => tabDef(m).views.includes('Tasks');
+// every bot session has jobs: the bot maps codex-/claude- units to their tab, unknown ones to Jarvis ("bot")
+const isSession = (m: string) => S.sessions.some(s => s.mode === m);
 
 export async function tasksPoll() {
   const mode = S.mode;
-  if (T.busy || !relay || !isProject(mode)) return;
+  if (T.busy || !relay || !isSession(mode)) return;
   T.busy = true; T.at[mode] = Date.now();
   try {
     const d = await wfRequest('wf_tasks', { mode, version: T.data[mode]?.version || '' }, 40e3);
@@ -570,13 +571,18 @@ export async function tasksPoll() {
   T.busy = false;
   emit();
 }
-// visible Tasks: every 30 s; any other project view: every 5 min (badge); ntfy quota is shared with the bot
+// every 10 s while the page is visible, nothing while hidden (ntfy quota is shared with the bot)
 export function tasksTick() {
   clearTimeout(T.timer);
-  if (!isProject(S.mode)) return;
-  const visible = viewOf() === 'Tasks' && !document.hidden;
-  if (visible || Date.now() - (T.at[S.mode] || 0) > 290e3) tasksPoll();
-  T.timer = window.setTimeout(tasksTick, visible ? 30e3 : 300e3);
+  if (!isSession(S.mode) || document.hidden) return;
+  if (Date.now() - (T.at[S.mode] || 0) > 9e3) tasksPoll();
+  T.timer = window.setTimeout(tasksTick, 10e3);
+}
+// header spinner: the tab's session is answering, or jobs it started still run (unit names for the tooltip)
+export function workOf(m = S.mode): string[] {
+  const out = Object.values(S.waiting).some(w => w.mode === m) || Object.values(S.drafts).some(d => d.mode === m) ? ['Answering'] : [];
+  for (const r of T.data[m]?.running || []) out.push(r.unit || r.name);
+  return out;
 }
 
 // ---------- finance: budget.md of the finance project, read through wf_file ----------

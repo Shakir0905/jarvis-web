@@ -1,14 +1,15 @@
-import { S, T, cap, emit, label, refresh, setEffort, setView, viewOf } from '../store';
+import { S, T, cap, emit, label, refresh, setEffort, setView, viewOf, workOf } from '../store';
 import { tabDef } from '../tabs';
 import { Icon } from './Icon';
 
-// Title, the tab's own compact switch (only views the registry gives it), refresh and effort (chat tabs only).
+// Title (+ a spinning ring while the tab's session answers or its jobs run), the tab's own compact switch (only views the registry gives it), refresh and effort (chat tabs only).
 export function Header() {
   const def = tabDef(S.mode);
   const lvl = S.claudeEfforts[S.mode] || S.efforts.claude || 'auto';
+  const work = workOf();
   return (
     <header>
-      <div id="title">{label(S.mode)}</div>
+      <div id="title">{label(S.mode)}{work.length > 0 && <i id="spin" title={work.join('\n')} />}</div>
       {def.views.length > 1 && <ViewSwitch views={def.views} />}
       <div className="hright">
         <button className="icon" title="Refresh" onClick={refresh}><Icon n="reload" s={14} /></button>
