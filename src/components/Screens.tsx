@@ -11,17 +11,18 @@ import { Docs } from './Docs';
 import { CardStrip, CardTiles, cardsOf } from './Cards';
 
 // Screen kind (tabs.ts registry) -> what the tab shows in its current view.
-const talk = <><Chat /><Composer /></>;
+// a function, not a hoisted element: a reused element is skipped by React and the chat would never re-render
+const talk = () => <><Chat /><Composer /></>;
 const SCREENS: Record<Screen, (view: string, mode: string) => React.ReactNode> = {
   // code projects: Chat | Files | Tasks
-  project: v => v === 'Files' ? <ProjectFiles /> : v === 'Tasks' ? <ProjectTasks /> : talk,
-  food: () => <><Food />{talk}</>,
-  finance: v => v === 'Balance' ? <FinanceBalance /> : <><CardStrip cards={cardsOf('finance')} />{talk}</>,
-  jobs: v => v === 'Pipeline' ? <JobsPipeline /> : <><JobsStatus />{talk}</>,
+  project: v => v === 'Files' ? <ProjectFiles /> : v === 'Tasks' ? <ProjectTasks /> : talk(),
+  food: () => <><Food />{talk()}</>,
+  finance: v => v === 'Balance' ? <FinanceBalance /> : <><CardStrip cards={cardsOf('finance')} />{talk()}</>,
+  jobs: v => v === 'Pipeline' ? <JobsPipeline /> : <><JobsStatus />{talk()}</>,
   // a tab with only its cards as data (Flat): tiles above the chat; give it its own kind once it has a data source
-  cards: (_, m) => <><div className="ctop"><CardTiles cards={cardsOf(m)} mode={m} /></div>{talk}</>,
+  cards: (_, m) => <><div className="ctop"><CardTiles cards={cardsOf(m)} mode={m} /></div>{talk()}</>,
   docs: () => <Docs />,
-  chat: () => talk,
+  chat: talk,
 };
 
 export function TabScreen() {
