@@ -452,12 +452,6 @@ th { color: var(--dim); font-weight: 500; }
 #title .sub.on { color: var(--text); font-weight: 600; }
 #title .sub.unread { color: var(--text); }
 #title .sub .tneed { position: absolute; top: 0; right: -7px; width: 5px; height: 5px; border-radius: 50%; background: var(--alarm); }
-/* no top bar: sub-tabs and controls sit in the free side gutters of the composer row (wide windows) */
-@media (min-width: 1400px) {
-  main { position: relative; }
-  header { position: absolute; left: 18px; right: 18px; bottom: 14px; height: 48px; z-index: 5; pointer-events: none; }
-  header > * { pointer-events: auto; }
-  #title { position: static; transform: none; }
-  #effortpop { top: auto; bottom: 38px; }
-}
-header { display: none !important; }
+/* top bar = only the centered tab name; controls hidden (hotkeys) */
+header { height: 40px; }
+header .hright, header .vseg { display: none !important; }
