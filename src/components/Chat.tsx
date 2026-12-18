@@ -42,7 +42,7 @@ function Msg({ it, last }: { it: Item; last: boolean }) {
   const w = it.mine && S.waiting[it.id];
   if (it.mine) return (
     <div className="msg mine">
-      <div className="bubble"><p dangerouslySetInnerHTML={{ __html: inline(it.text).replace(/\n/g, '<br>') }} /></div>
+      <div className="bubble">{it.photo && <img className="mphoto" src={it.photo} alt="" />}<p dangerouslySetInnerHTML={{ __html: inline(it.text).replace(/\n/g, '<br>') }} /></div>
       {(w || it.status === 'failed') && (
         <div className="meta">
           {it.status === 'failed' && <button className="mini bad" title="Not sent" onClick={() => resend(it.id)}>Retry</button>}

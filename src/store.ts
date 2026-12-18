@@ -6,9 +6,9 @@ import { LS } from './ls';
 import { Relay, type Ev } from './relay';
 import { LOCAL_TABS, TABS, tabDef } from './tabs';
 
-export type Item = { id: string; mine: boolean; text: string; status?: string; replyTo?: string; options?: { title: string; reply: string }[] };
+export type Item = { id: string; mine: boolean; text: string; status?: string; replyTo?: string; options?: { title: string; reply: string }[]; photo?: string };
 export type Session = { mode: string; label: string };
-export type Waiting = { mode: string; at: number; acked: boolean; tries: number; text: string; last?: number };
+export type Waiting = { mode: string; at: number; acked: boolean; tries: number; text: string; last?: number; photo?: string };
 export type Card = Record<string, any>;
 
 export const FOOD = 'korzina';
@@ -219,7 +219,7 @@ function markAcked(id: string) {
 function clearWaiting(id: string) {
   const w = S.waiting[id];
   if (!w) return;
-  delete S.waiting[id]; saveWaiting();
+  delete S.waiting[id]; delete photoBytes[id]; saveWaiting();
   const it = chat(w.mode).find(i => i.id === id);
   if (it) { it.status = 'sent'; saveChat(w.mode); }
 }
@@ -228,7 +228,7 @@ function markUnread(m: string) { S.unread[m] = true; LS.set('unread', S.unread);
 const norm = (s: string) => (s || '').replace(/\s+/g, ' ').trim();
 function mergeHistory(m: string, arr: Ev[]) {
   const hist: Item[] = arr.filter(x => typeof x.text === 'string')
-    .map(x => ({ id: 'h' + hashStr((x.mine ? 'm' : 'r') + x.text), mine: !!x.mine, text: x.text, options: x.options }));
+    .map(x => ({ id: 'h' + hashStr((x.mine ? 'm' : 'r') + x.text), mine: !!x.mine, text: x.mine ? photoLabel(x.text) : x.text, options: x.options }));
   const local = chat(m);
   let head: Item[] = [];
   if (hist.length) {
@@ -240,7 +240,7 @@ function mergeHistory(m: string, arr: Ev[]) {
   // keep reply links and states found locally
   for (const h of hist) {
     const l = local.find(i => i.mine === h.mine && norm(i.text) === norm(h.text));
-    if (l) { h.id = l.id; if (l.replyTo) h.replyTo = l.replyTo; if (l.status) h.status = l.status; }
+    if (l) { h.id = l.id; if (l.replyTo) h.replyTo = l.replyTo; if (l.status) h.status = l.status; if (l.photo) h.photo = l.photo; }
   }
   const histTexts = new Set(hist.filter(h => h.mine).map(h => norm(h.text)));
   const pending = local.filter(i => i.mine && S.waiting[i.id] && !histTexts.has(norm(i.text)) && !head.includes(i));
@@ -270,11 +270,39 @@ export async function sendText(text: string, m = S.mode) {
     if (it && it.status === 'sending') { it.status = 'failed'; saveChat(m); emit(); }
   }
 }
+// Photo: JPEG to the bot (type `photo`, like the iPhone app); it lands in the tab's session like a Telegram photo.
+// The bot's transcript turns it into "caption\n[The user attached a photo: path]..." which history shows as `Photo · caption`.
+const PHOTO_RE = /^([\s\S]*?)\n?\[The user attached a photo: [^\]\n]+\]\n\[Open it with the Read tool to see it\.\]$/;
+const photoText = (caption: string) => caption ? 'Photo · ' + caption : 'Photo';
+const photoLabel = (t: string) => { const m = PHOTO_RE.exec(t); return m ? photoText(m[1].trim()) : t; };
+const photoBytes: Record<string, Uint8Array> = {};   // request id -> JPEG, for resends (memory only)
+export async function sendPhoto(jpg: Uint8Array, thumb: string, caption: string, m = S.mode) {
+  if (!relay) return;
+  caption = caption.trim();
+  const id = crypto.randomUUID().toUpperCase();
+  photoBytes[id] = jpg;
+  chat(m).push({ id, mine: true, text: photoText(caption), status: 'sending', photo: thumb });
+  S.waiting[id] = { mode: m, at: Date.now(), acked: false, tries: 1, text: caption, photo: 'jpg' };
+  saveChat(m); saveWaiting();
+  if (m !== S.mode) switchTo(m); else S.forceBottom = true;
+  if (viewOf(m) !== 'Chat' && tabDef(m).views.includes('Chat')) setView('Chat', m);
+  emit();
+  const ok = await relay.send('photo', { ext: 'jpg', text: caption, mode: m, replyDrafts: true, replyFallback: true }, { attachment: jpg, durable: true, id });
+  if (!ok) {
+    const it = chat(m).find(i => i.id === id);
+    if (it && it.status === 'sending') { it.status = 'failed'; saveChat(m); emit(); }
+  }
+}
 export async function resend(id: string) {
   const w = S.waiting[id];
   if (!w || !relay) return;
   w.tries = (w.tries || 1) + 1; saveWaiting();
-  const ok = await relay.send('msg', { text: w.text, mode: w.mode, replyDrafts: true, replyFallback: true }, { durable: true, id });
+  const jpg = w.photo ? photoBytes[id] : null;
+  const it0 = chat(w.mode).find(i => i.id === id);
+  if (w.photo && !jpg) { if (it0) { it0.status = 'failed'; saveChat(w.mode); emit(); } return; }   // bytes lost on reload
+  const ok = jpg
+    ? await relay.send('photo', { ext: 'jpg', text: w.text, mode: w.mode, replyDrafts: true, replyFallback: true }, { attachment: jpg, durable: true, id })
+    : await relay.send('msg', { text: w.text, mode: w.mode, replyDrafts: true, replyFallback: true }, { durable: true, id });
   const it = chat(w.mode).find(i => i.id === id);
   if (it && !w.acked) { it.status = ok ? 'sending' : 'failed'; saveChat(w.mode); emit(); }
 }
