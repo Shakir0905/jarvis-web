@@ -15,14 +15,15 @@ const seen: Record<string, Set<string>> = {};
 const typoKey = 'typofix';
 const typo: Record<string, string> = (() => { try { return JSON.parse(localStorage.getItem(typoKey) || '{}'); } catch { return {}; } })();
 const asked = new Set<string>();
-function askTypo(t: string, done: () => void) {
+const waiters = new Map<string, Set<() => void>>();  // every mounted bubble with this text (the bubble may remount on echo)
+function askTypo(t: string) {
   if (t in typo || asked.has(t) || !/[а-яё]/i.test(t) || t.trim().length < 6 || t.length > 1500) return;
   asked.add(t);
   remoteFix(t).then(res => {
     typo[t] = res;
     const keys = Object.keys(typo); if (keys.length > 400) keys.slice(0, 100).forEach(k => delete typo[k]);
     try { localStorage.setItem(typoKey, JSON.stringify(typo)); } catch { /* full */ }
-    if (res !== t) done();
+    if (res !== t) waiters.get(t)?.forEach(f => f());
   }, () => asked.delete(t));
 }
 
@@ -87,7 +88,14 @@ function Mine({ it, w, fresh }: { it: Item; w: boolean; fresh: boolean }) {
   const [, bump] = useState(0);
   const text = typo[base] ?? base;
   const [stage, setStage] = useState<'' | 'out' | 'in'>(() => fresh && text !== it.text ? 'out' : '');
-  useEffect(() => { if (fresh) askTypo(base, () => { bump(n => n + 1); setStage('out'); }); }, [base]);
+  useEffect(() => {
+    if (base in typo) return;
+    const f = () => { bump(n => n + 1); setStage('out'); };
+    let set = waiters.get(base); if (!set) waiters.set(base, set = new Set());
+    set.add(f);
+    if (fresh) askTypo(base);
+    return () => { set!.delete(f); };
+  }, [base, fresh]);
   useEffect(() => {
     seen[S.mode]?.add(it.text);
     if (!stage) return;
