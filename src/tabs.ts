@@ -35,10 +35,7 @@ export const LOCAL_TABS = ['docs'];
 
 // Sidebar: icons instead of names, grouped by type (assistant, work, life, system); Alt+N and Ctrl+Tab follow this order
 export const TAB_GROUPS: string[][] = [
-  ['bot', 'chat'],
-  ['rvs', 'shelf', 'yasner'],
-  ['jobs', 'finance', 'korzina', 'flat', 'music', 'docs'],
-  ['ubuntu'],
+  ['rvs', 'yasner', 'shelf', 'jobs'], ['chat', 'finance', 'flat', 'korzina', 'music', 'docs'], ['bot', 'ubuntu'],
 ];
 // 24x24 stroke icons (SVG path data)
 export const TAB_ICONS: Record<string, string> = {
@@ -56,5 +53,9 @@ export const TAB_ICONS: Record<string, string> = {
   ubuntu: 'M6 5h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM8 10l3 2l-3 2M13 15h3',
 };
 // group icons for the sidebar: assistant, work, life, system
-export const GROUP_ICONS = [TAB_ICONS.bot, 'M12 3l9 5l-9 5l-9-5zM3 13l9 5l9-5', TAB_ICONS.flat, TAB_ICONS.ubuntu];
-export const GROUP_NAMES = ['Assistant', 'Work', 'Life', 'System'];
+export const GROUP_ICONS = [
+  'M4 8h16v11H4zM9 8V5.5h6V8M4 13h16',
+  'M4 5h11v8H9l-3 3v-3H4zM15 9h5v8h-2v3l-3-3h-4v-2',
+  'M7 7h10v10H7zM10 10h4v4h-4zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4',
+];
+export const GROUP_NAMES = ['Work', 'Life', 'Tech'];
