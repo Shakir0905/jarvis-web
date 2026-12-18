@@ -454,8 +454,8 @@ th { color: var(--dim); font-weight: 500; }
 #title .sub .tneed { position: absolute; top: 0; right: -7px; width: 5px; height: 5px; border-radius: 50%; background: var(--alarm); }
 /* no top bar: names and controls float over the chat as small frosted pills */
 main { position: relative; }
-header { position: absolute; top: 6px; left: 18px; right: 18px; height: 40px; z-index: 5; pointer-events: none; }
+header { position: absolute; top: 0; left: 18px; right: 18px; height: 30px; z-index: 5; pointer-events: none; }
 header > *, .hright > * { pointer-events: auto; }
 #title { pointer-events: auto; }
 .hright > button.icon { display: none; }
-#chat { padding-top: 46px; }
+#chat { padding-top: 34px; }
