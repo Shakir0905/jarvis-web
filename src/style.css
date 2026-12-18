@@ -458,4 +458,4 @@ header { position: absolute; top: 0; left: 18px; right: 18px; height: 30px; z-in
 header > *, .hright > * { pointer-events: auto; }
 #title { pointer-events: auto; }
 .hright > button.icon { display: none; }
-#chat { padding-top: 34px; }
+#chat { padding-top: 40px; -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 28px, #000 40px); mask-image: linear-gradient(to bottom, transparent 0, transparent 28px, #000 40px); }
