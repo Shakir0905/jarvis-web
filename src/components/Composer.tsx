@@ -95,6 +95,8 @@ export function Composer() {
     clearTimeout(L.timer);
     if (!v) { L.hold = false; return; }
     if (L.hold) return;
+    // while typing: each finished word sends the text so far for a typo fix (one request at a time), applied to that prefix
+    if (/[\s.,!?]$/.test(v) && !typo.current.p) askTypo(fix(v));
     L.timer = window.setTimeout(() => {
       const now = ref.current?.value;
       if (now !== v) return;
