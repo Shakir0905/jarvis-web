@@ -1,10 +1,16 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { S, chat, emit, replySendStatus, resend, sendReplyDraft, sendText, stopRequest, type Item } from '../store';
 import { inline, md, mdCached, type Block } from '../md';
+import { fix } from '../layout';
 
 const nearBottom = (el: HTMLElement) => el.scrollHeight - el.scrollTop - el.clientHeight < 120;
 // per tab: where the chat was left (null = stuck to the bottom), restored before paint on return
 const kept: Record<string, number | null> = {};
+// own messages typed on the wrong layout (also from Telegram / the iPhone app) are shown fixed, display only;
+// texts already on screen once are not animated again (re-render, tab switch), only a new fixed bubble at the bottom slides once
+const fixed = new Map<string, string>();
+const fixText = (t: string) => { let v = fixed.get(t); if (v === undefined) fixed.set(t, v = fix(t)); return v; };
+const seen: Record<string, Set<string>> = {};
 
 function flash(el: HTMLElement) {
   if (el.tagName === 'BUTTON') { const t = el.textContent; el.textContent = 'Copied'; setTimeout(() => (el.textContent = t), 1200); }
@@ -17,6 +23,8 @@ export function Chat() {
   const stick = useRef(kept[mode] == null);
   const restore = useRef(kept[mode]);
   const items = chat(mode);
+  const shown = seen[mode] ||= new Set();
+  if (!shown.size) items.forEach(it => it.mine && shown.add(it.text));   // first look at the tab: history is not animated
   const drafts = Object.entries(S.drafts).filter(([, d]) => d.mode === mode);
   const typing = Object.entries(S.waiting).some(([id, w]) => w.mode === mode && !S.drafts[id]);
 
@@ -35,7 +43,7 @@ export function Chat() {
 
   return (
     <div id="chat" ref={box} onScroll={e => { const el = e.currentTarget; stick.current = nearBottom(el); kept[mode] = stick.current ? null : el.scrollTop; }} onClick={onClick}>
-      {items.map((it, i) => <Msg key={it.id + ":" + i} it={it} last={i === items.length - 1} />)}
+      {items.map((it, i) => <Msg key={it.id + ":" + i} it={it} last={i === items.length - 1} fresh={it.mine && i >= items.length - 2 && !shown.has(it.text)} />)}
       {drafts.map(([id, d]) => (
         <div key={'d' + id} className="msg bot draft"><div className="bubble"><Blocks blocks={md(d.text)} /><span className="caret" /></div></div>
       ))}
@@ -44,19 +52,9 @@ export function Chat() {
   );
 }
 
-function Msg({ it, last }: { it: Item; last: boolean }) {
+function Msg({ it, last, fresh }: { it: Item; last: boolean; fresh: boolean }) {
   const w = it.mine && S.waiting[it.id];
-  if (it.mine) return (
-    <div className="msg mine">
-      <div className="bubble">{it.photo && <img className="mphoto" src={it.photo} alt="" />}<p dangerouslySetInnerHTML={{ __html: inline(it.text).replace(/\n/g, '<br>') }} /></div>
-      {(w || it.status === 'failed') && (
-        <div className="meta">
-          {it.status === 'failed' && <button className="mini bad" title="Not sent" onClick={() => resend(it.id)}>Retry</button>}
-          {w && <button className="mini stop" title="Stop" onClick={() => stopRequest(it.id)}>Stop</button>}
-        </div>
-      )}
-    </div>
-  );
+  if (it.mine) return <Mine it={it} w={!!w} fresh={fresh} />;
   return (
     <div className="msg bot">
       <div className="bubble">
@@ -65,6 +63,29 @@ function Msg({ it, last }: { it: Item; last: boolean }) {
           <div className="opts">{it.options.map(o => <button key={o.title} className="chip" onClick={() => sendText(o.reply)}>{o.title}</button>)}</div>
         )}
       </div>
+    </div>
+  );
+}
+
+// the same slide as the composer: the text as typed slides out to the right, the fixed one slides back in
+function Mine({ it, w, fresh }: { it: Item; w: boolean; fresh: boolean }) {
+  const text = fixText(it.text);
+  const [stage, setStage] = useState<'' | 'out' | 'in'>(() => fresh && text !== it.text ? 'out' : '');
+  useEffect(() => {
+    seen[S.mode]?.add(it.text);
+    if (!stage) return;
+    const t = window.setTimeout(() => setStage(stage === 'out' ? 'in' : ''), stage === 'out' ? 140 : 160);
+    return () => clearTimeout(t);
+  }, [stage, it.text]);
+  return (
+    <div className="msg mine">
+      <div className={'bubble' + (stage ? ' lay-' + stage : '')}>{it.photo && <img className="mphoto" src={it.photo} alt="" />}<p dangerouslySetInnerHTML={{ __html: inline(stage === 'out' ? it.text : text).replace(/\n/g, '<br>') }} /></div>
+      {(w || it.status === 'failed') && (
+        <div className="meta">
+          {it.status === 'failed' && <button className="mini bad" title="Not sent" onClick={() => resend(it.id)}>Retry</button>}
+          {w && <button className="mini stop" title="Stop" onClick={() => stopRequest(it.id)}>Stop</button>}
+        </div>
+      )}
     </div>
   );
 }

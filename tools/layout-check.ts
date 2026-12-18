@@ -22,6 +22,9 @@ const cases: [string, string][] = [
   ['открой https://github.com/foo/bar', 'открой https://github.com/foo/bar'],
   ['запусти `npm run dev` gjnjv', 'запусти `npm run dev` потом'],
   ['~/PROJECTS/jarvis-web src/layout.ts', '~/PROJECTS/jarvis-web src/layout.ts'],
+  // sent from Telegram / iPhone, fixed in the chat bubble; typos kept as typed ("преред", "отпаврки", "исчправлять")
+  ['ghthtl b gjckt jngfdhrb nj;t vj;yj bcxghfdkznm', 'преред и после отпаврки тоже можно исчправлять'],
+  ['gthtl b gjckt jnghfdrb nj;t vj;yj bcghfdkznm', 'перед и после отправки тоже можно исправлять'],
   ['ok', 'ok'],
   ['asdf', 'asdf'],
 ];
