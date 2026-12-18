@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#05080d">
+<title>Jarvis</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<div class="haze"></div>
+
+<section id="pair" hidden>
+  <div class="pairbox">
+    <div class="logo"></div>
+    <h1>Jarvis</h1>
+    <textarea id="paircode" rows="3" placeholder="golos:…" spellcheck="false" autocomplete="off"></textarea>
+    <div class="pairrow"><span id="pairerr"></span><button id="pairbtn" class="primary">Pair</button></div>
+  </div>
+</section>
+
+<section id="app" hidden>
+  <aside id="side">
+    <nav id="tabs"></nav>
+    <div id="ring" class="pop" title="Limits"></div>
+    <div id="limitspop" class="popover pop" hidden></div>
+  </aside>
+  <main>
+    <header>
+      <div id="title"></div>
+      <div class="hright">
+        <button id="refresh" class="icon" title="Refresh">↻</button>
+        <button id="bolt" class="icon pop" title="Effort"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span></span></button>
+        <div id="effortpop" class="popover pop" hidden></div>
+      </div>
+    </header>
+    <div id="cards" hidden></div>
+    <div id="chatwrap">
+      <div id="chat"></div>
+    </div>
+    <div id="composer">
+      <textarea id="input" rows="1" placeholder="Message" spellcheck="true"></textarea>
+      <button id="send" class="icon" title="Send">▷</button>
+    </div>
+  </main>
+</section>
+</body>
+</html>
