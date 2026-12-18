@@ -126,11 +126,14 @@ class Relay {
       att = await this.box.encrypt(enc.encode(body));
       body = await this.box.seal({ type: 'sealed_request', id: obj.id });
     }
-    const headers = { 'X-Message': body };
-    const init = { method: att ? 'PUT' : 'POST', headers, cache: 'no-store' };
-    if (att) { headers.Filename = 'v.bin'; init.body = att; }
+    // plain text body = simple CORS request (no preflight, half the ntfy rate budget); attachments need headers
+    const init = att ? { method: 'PUT', headers: { 'X-Message': body, Filename: 'v.bin' }, body: att }
+      : { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body };
+    init.cache = 'no-store';
     try {
       const r = await fetch(base + '-up', init);
+      // the relay host shares this quota with the bot when the browser runs on bloody: back off hard
+      if (r.status === 429) this.pausedUntil = Date.now() + 30e3;
       if (!r.ok) return false;
       return (await r.json()).message === body;
     } catch { return false; }
@@ -141,6 +144,7 @@ class Relay {
     const obj = { ...fields, v: 1, id, type, ts: Math.floor(Date.now() / 1000) };
     if (durable) obj.durable = true;
     for (let attempt = 0; attempt < 4; attempt++) {
+      if (this.pausedUntil > Date.now()) await sleep(this.pausedUntil - Date.now());
       if (await this.publish(obj, attachment)) return id;
       if (attempt === 1 && await this.publish(obj, attachment, this.fallbackBase)) return id;
       await sleep(1500 * (attempt + 1));
@@ -406,14 +410,19 @@ function stopRequest(id) {
   clearWaiting(id); delete S.drafts[id]; renderChat();
 }
 
+let switchTimer = 0, todayAt = 0;
 function switchTo(m) {
   if (m === S.mode) return;
   S.mode = m; LS.set('mode', m);
   if (m !== 'today') { S.lastSession = m; LS.set('lastSession', m); }
   delete S.unread[m]; LS.set('unread', S.unread);
   renderAll();
-  if (m === 'today') relay?.send('today');
-  else relay?.send('switch', { mode: m, layoutSchema: 1 });
+  // one request per settled tab (fast Alt+arrow browsing must not burn the ntfy quota)
+  clearTimeout(switchTimer);
+  switchTimer = setTimeout(() => {
+    if (S.mode === 'today') { if (Date.now() - todayAt > 60e3) { todayAt = Date.now(); relay?.send('today'); } }
+    else relay?.send('switch', { mode: S.mode, layoutSchema: 1 });
+  }, 600);
   $('#input')?.focus();
 }
 
@@ -421,6 +430,7 @@ function hello() {
   if (!relay) return;
   relay.send('hello', { layoutSchema: 1, mode: S.mode === 'today' ? S.lastSession : S.mode, replyDrafts: true,
     replyFallback: true, uiRevision: 4102444800 });
+  todayAt = Date.now();
   relay.send('today');
 }
 
