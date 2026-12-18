@@ -123,7 +123,7 @@ export function Composer() {
         const d = res.length - v.length, a = i.selectionStart ?? i.value.length, b = i.selectionEnd ?? a;
         i.value = res + i.value.slice(v.length);
         i.setSelectionRange(a + d, b + d);
-        i.dispatchEvent(new Event('input', { bubbles: true }));
+        grow(); save();
       };
       apply(3);
     });
