@@ -454,4 +454,4 @@ th { color: var(--dim); font-weight: 500; }
 #title .sub .tneed { position: absolute; top: 0; right: -7px; width: 5px; height: 5px; border-radius: 50%; background: var(--alarm); }
 /* top bar = only the centered tab name; controls hidden (hotkeys) */
 header { height: 40px; }
-header .hright, header .vseg { display: none !important; }
+.hright > button.icon { display: none; }
