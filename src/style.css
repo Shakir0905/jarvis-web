@@ -54,7 +54,11 @@ a:hover { text-decoration: underline; }
 .primary:hover { background: rgba(94, 196, 255, .26); }
 
 /* layout */
-#app { position: relative; z-index: 1; display: flex; height: 100%; }
+#app { position: relative; z-index: 1; display: flex; height: 100%;
+  /* work-project tint (App.tsx --tint = accent, transparent elsewhere): the whole window is a diagonal gradient of the accent */
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--tint) 22%, transparent) 0%, color-mix(in srgb, var(--tint) 7%, transparent) 55%, color-mix(in srgb, var(--tint) 16%, transparent) 100%);
+  transition: --tint .15s ease-out; }
 #side { width: 168px; flex: none; display: flex; flex-direction: column; padding: 14px 8px 10px; position: relative; }
 #tabs { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; }
 .tab { text-align: left; padding: 6px 10px 6px 12px; border-radius: 8px; color: var(--dim); position: relative; display: flex; align-items: center; gap: 6px; }
@@ -80,11 +84,7 @@ a:hover { text-decoration: underline; }
 #ring.alarm .arc.s { stroke: rgba(255, 140, 100, .6); }
 
 main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0 18px;
-  /* work-project tint (App.tsx --tint = accent, transparent elsewhere): a soft glow from the top, a faint one at the bottom */
-  background:
-    radial-gradient(90% 55% at 50% -12%, color-mix(in srgb, var(--tint) 15%, transparent), transparent 72%),
-    radial-gradient(60% 40% at 100% 112%, color-mix(in srgb, var(--tint) 8%, transparent), transparent 70%);
-  transition: --tint .15s ease-out; }
+}
 /* registered so the tint crossfades between tabs instead of snapping */
 @property --tint { syntax: '<color>'; inherits: true; initial-value: transparent; }
 /* no divider: header and chat are one surface; the chat scrolls below the header, never under the title */

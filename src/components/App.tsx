@@ -65,12 +65,12 @@ export function App() {
   }, []);
   if (!S.pairing) return <Pair />;
   const def = tabDef(S.mode);
-  // work projects tint the whole main area with their accent (style.css main), the rest stay plain
+  // work projects tint the whole window (sidebar included) with their accent (style.css main), the rest stay plain
   const tint = def.screen === 'project' ? def.accent : 'transparent';
   return (
-    <section id="app" className={localStorage.getItem('noside') ? 'noside' : ''}>
+    <section id="app" className={localStorage.getItem('noside') ? 'noside' : ''} style={{ '--tint': tint } as React.CSSProperties}>
       <Sidebar />
-      <main style={{ '--acc': def.accent, '--tint': tint } as React.CSSProperties}>
+      <main style={{ '--acc': def.accent } as React.CSSProperties}>
         <Header />
         <TabScreen />
       </main>
