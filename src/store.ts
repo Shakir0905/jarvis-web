@@ -105,6 +105,7 @@ function onEvent(e: Ev) {
     case 'engine': if (e.engine) { S.engine = e.engine; LS.set('engine', e.engine); } break;
     case 'effort': applyEfforts(e); S.effortPending = null; break;
     case 'transcript': { const p = wfPending.get(re); if (p) { wfPending.delete(re); clearTimeout(p.t); p.resolve(String(e.text || '')); } return; }
+    case 'fixed': { const p = wfPending.get(re); if (p) { wfPending.delete(re); clearTimeout(p.t); p.resolve(String(e.text ?? '')); } return; }
     case 'wf_data': wfData(e); return;
     case 'jobs_data': jobsData(e); return;
     case 'ack': case 'live': case 'progress': markAcked(re); break;
@@ -470,6 +471,19 @@ export function transcribe(audio: Uint8Array, ext: string): Promise<string> {
     const t = window.setTimeout(() => { wfPending.delete(id); reject(new Error('No answer, try again')); }, 60e3);
     wfPending.set(id, { resolve, reject, t });
     r.send('transcribe', { ext, mode: S.mode }, { attachment: audio, id }).then(ok => {
+      if (!ok && wfPending.has(id)) { clearTimeout(t); wfPending.delete(id); reject(new Error('Relay unavailable')); }
+    });
+  });
+}
+// Composer typo fix: the bot's DeepSeek flash returns the text with wrong layout and typos fixed (the input itself on failure).
+export function fixText(text: string): Promise<string> {
+  if (!relay) return Promise.reject(new Error('Offline'));
+  const r = relay;
+  const id = crypto.randomUUID().toUpperCase();
+  return new Promise((resolve, reject) => {
+    const t = window.setTimeout(() => { wfPending.delete(id); reject(new Error('No answer')); }, 12e3);
+    wfPending.set(id, { resolve, reject, t });
+    r.send('fixtext', { text, mode: S.mode }, { id }).then(ok => {
       if (!ok && wfPending.has(id)) { clearTimeout(t); wfPending.delete(id); reject(new Error('Relay unavailable')); }
     });
   });

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { S, label, sendPhoto, sendText, transcribe } from '../store';
+import { S, fixText, label, sendPhoto, sendText, transcribe } from '../store';
 import { LS } from '../ls';
 import { inputRef } from '../focus';
 import { fix } from '../layout';
@@ -31,6 +31,7 @@ const extOf = (mime: string) => mime.includes('ogg') ? 'ogg' : mime.includes('mp
 // Ctrl+V or drag-drop of an image attaches it (one per tab), sent as a photo with the text as caption.
 // Mic: tap to record, tap to stop; the bot's whisper text lands in the input for review, never sent by itself.
 // Russian typed on the English layout is fixed in the whole text (mixed too) after a 700 ms pause and again right before sending.
+// Then Cyrillic text goes to the bot for a typo fix (DeepSeek flash), applied only if the input is still the same; Send waits for it up to 1.5 s.
 export function Composer() {
   const ref = useRef<HTMLTextAreaElement>(null);
   const mode = useRef(S.mode);
@@ -40,6 +41,8 @@ export function Composer() {
   const [rec, setRec] = useState<'' | 'rec' | 'busy'>('');
   const recorder = useRef<MediaRecorder | null>(null);
   const lay = useRef({ timer: 0, hold: false, anim: false });
+  // typo fixes: done results by text (a fixed text maps to itself), the in-flight one
+  const typo = useRef({ done: new Map<string, string>(), text: '', p: null as Promise<string> | null });
   useEffect(() => {
     const over = (e: DragEvent) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); };
     const drop = (e: DragEvent) => {
@@ -97,7 +100,28 @@ export function Composer() {
       if (now !== v) return;
       const next = fix(v);
       if (next !== v) swap(v, next);
+      askTypo(next);
     }, 700);
+  };
+  const askTypo = (v: string) => {
+    const T = typo.current;
+    if (T.done.has(v) || T.text === v || !/[а-яё]/i.test(v) || v.trim().length < 6) return;
+    const p = fixText(v).then(res => {
+      if (T.done.size > 200) T.done.clear();
+      T.done.set(v, res); T.done.set(res, res);
+      return res;
+    }, () => v);
+    T.text = v; T.p = p;
+    p.then(res => {
+      if (T.p === p) { T.text = ''; T.p = null; }
+      const apply = (tries: number) => {
+        const i = ref.current;
+        if (!i || i.value !== v || res === v || lay.current.hold) return;
+        if (lay.current.anim) { if (tries) window.setTimeout(() => apply(tries - 1), 160); return; }
+        swap(v, res);
+      };
+      apply(3);
+    });
   };
   const insert = (text: string, m: string) => {
     if (!text) return;
@@ -133,12 +157,18 @@ export function Composer() {
   };
   useEffect(() => () => recorder.current?.stop(), []);
   const send = () => {
-    const i = ref.current!, v = lay.current.hold ? i.value : fix(i.value);   // an undone fix is sent as typed
+    const i = ref.current!, hold = lay.current.hold, v = hold ? i.value : fix(i.value);   // an undone fix is sent as typed
     if (!v.trim() && !att) return;
-    i.value = ''; LS.del('draft.' + S.mode); grow();
+    const m = S.mode, T = typo.current, a = att;
+    i.value = ''; LS.del('draft.' + m); grow();
     clearTimeout(lay.current.timer); lay.current.hold = false;
-    if (att) { const m = S.mode; setAtts(x => { const y = { ...x }; delete y[m]; return y; }); sendPhoto(att.jpg, att.thumb, v); }
-    else sendText(v);
+    if (a) setAtts(x => { const y = { ...x }; delete y[m]; return y; });
+    const go = (t: string) => a ? sendPhoto(a.jpg, a.thumb, t, m) : sendText(t, m);
+    // the input is already free: a typo fix still in flight for this exact text gets up to 1.5 s
+    if (hold) go(v);
+    else if (T.done.has(v)) go(T.done.get(v)!);
+    else if (T.text === v && T.p) Promise.race([T.p, new Promise<string>(r => window.setTimeout(() => r(v), 1500))]).then(go);
+    else go(v);
   };
   const sug = S.suggestions[S.mode];
   return (
