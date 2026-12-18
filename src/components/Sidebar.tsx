@@ -6,6 +6,8 @@ export function Sidebar() {
   return (
     <aside id="side">
       <nav id="tabs">
+        <svg width="0" height="0" style={{ position: 'absolute' }}><defs><linearGradient id="ig" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#e6f8ff" /><stop offset="1" stopColor="#5ec4ff" /></linearGradient></defs></svg>
         {tabGroups().map((g, gi) => {
           const n = TAB_GROUPS.findIndex(t => t.includes(g[0])), on = g.includes(S.mode);
           const need = g.some(m => T.counts[m]?.attention), run = g.some(m => T.counts[m]?.running), unread = g.some(m => S.unread[m]);

@@ -10,7 +10,7 @@ export function Header() {
   return (
     <header>
       <div id="title">{(tabGroups().find(g => g.includes(S.mode)) || [S.mode]).map(m => m === S.mode
-        ? <span key={m} className="sub on">{label(m)}{work.length > 0 && <i id="spin" key={work.join()} title={work.join("\n")} />}</span>
+        ? <span key={m} className="sub on">{label(m)}</span>
         : <button key={m} className={'sub' + (S.unread[m] ? ' unread' : '')} title="Ctrl+Tab" onClick={() => switchTo(m)}>{label(m)}
             {T.counts[m]?.attention ? <i className="tneed" /> : null}</button>)}</div>
       {def.views.length > 1 && <ViewSwitch views={def.views} />}

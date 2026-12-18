@@ -65,11 +65,14 @@ a:hover { text-decoration: underline; }
 #tabs::-webkit-scrollbar { display: none; }
 .tgrp { display: flex; flex-direction: column; gap: 2px; }
 .tab { width: 40px; height: 38px; flex: none; border-radius: 10px; color: var(--dim); position: relative; display: flex; align-items: center; justify-content: center; }
-.tab svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.tab svg { width: 23px; height: 23px; fill: rgba(94, 196, 255, .08); stroke: url(#ig); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; opacity: .5; transition: opacity .2s, filter .2s; }
+.tab svg path { stroke-width: 1.5; }
+.tab:hover svg { opacity: .8; }
+.tab.on svg { opacity: 1; fill: rgba(94, 196, 255, .16); filter: drop-shadow(0 0 5px rgba(94, 196, 255, .6)); }
 .tab .tl { font-size: 12px; }
 .tab .tl { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tab:hover { color: var(--text); background: var(--panel); }
-.tab.on { color: var(--acc); background: var(--panel2); box-shadow: 0 0 12px color-mix(in srgb, var(--acc) 25%, transparent); }
+.tab.on { color: var(--ice); background: radial-gradient(circle, rgba(94, 196, 255, .14), transparent 70%); }
 .tab .trun { position: absolute; top: 2px; right: 3px; font-style: normal; font-size: 8px; color: var(--acc); opacity: .85; animation: pulse2 2s infinite; }
 .tab .tneed { position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--alarm); box-shadow: 0 0 6px rgba(255, 106, 61, .7); flex: none; }
 @keyframes pulse2 { 50% { opacity: .35; } }
