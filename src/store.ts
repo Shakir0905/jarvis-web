@@ -104,6 +104,7 @@ function onEvent(e: Ev) {
     case 'gptLimits': if (e.usage) { S.gptLimits = e.usage; LS.set('gptLimits', e.usage); } break;
     case 'engine': if (e.engine) { S.engine = e.engine; LS.set('engine', e.engine); } break;
     case 'effort': applyEfforts(e); S.effortPending = null; break;
+    case 'transcript': { const p = wfPending.get(re); if (p) { wfPending.delete(re); clearTimeout(p.t); p.resolve(String(e.text || '')); } return; }
     case 'wf_data': wfData(e); return;
     case 'jobs_data': jobsData(e); return;
     case 'ack': case 'live': case 'progress': markAcked(re); break;
@@ -446,6 +447,19 @@ export function wfRequest(type: string, fields: Ev = {}, timeout = 45e3): Promis
     const t = window.setTimeout(() => { wfPending.delete(id); reject(new Error('No answer, try again')); }, timeout);
     wfPending.set(id, { resolve, reject, t });
     r.send(type, fields, { id }).then(ok => {
+      if (!ok && wfPending.has(id)) { clearTimeout(t); wfPending.delete(id); reject(new Error('Relay unavailable')); }
+    });
+  });
+}
+// Composer mic: audio -> the bot's local whisper (like the iPhone app's voice) -> text only, nothing is sent to the session.
+export function transcribe(audio: Uint8Array, ext: string): Promise<string> {
+  if (!relay) return Promise.reject(new Error('Offline'));
+  const r = relay;
+  const id = crypto.randomUUID().toUpperCase();
+  return new Promise((resolve, reject) => {
+    const t = window.setTimeout(() => { wfPending.delete(id); reject(new Error('No answer, try again')); }, 60e3);
+    wfPending.set(id, { resolve, reject, t });
+    r.send('transcribe', { ext, mode: S.mode }, { attachment: audio, id }).then(ok => {
       if (!ok && wfPending.has(id)) { clearTimeout(t); wfPending.delete(id); reject(new Error('Relay unavailable')); }
     });
   });
