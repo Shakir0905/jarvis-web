@@ -95,7 +95,7 @@ header { display: flex; align-items: center; gap: 14px; height: 48px; flex: none
 /* work in progress: hangs off the title's right edge, so the title stays centered and nothing moves */
 #spin { position: absolute; left: 100%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 8px; pointer-events: auto;
   border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--acc) 22%, transparent); border-top-color: var(--acc);
-  animation: spin .9s linear infinite; }
+  animation: spin .9s linear 3; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .hright { display: flex; align-items: center; gap: 4px; position: relative; margin-left: auto; }
 .vseg button { display: inline-flex; align-items: center; gap: 5px; }

@@ -9,7 +9,7 @@ export function Header() {
   const work = workOf();
   return (
     <header>
-      <div id="title">{label(S.mode)}{work.length > 0 && <i id="spin" title={work.join('\n')} />}</div>
+      <div id="title">{label(S.mode)}{work.length > 0 && <i id="spin" key={work.join()} title={work.join("\n")} />}</div>
       {def.views.length > 1 && <ViewSwitch views={def.views} />}
       <div className="hright">
         <button className="icon" title="Refresh" onClick={refresh}><Icon n="reload" s={14} /></button>
