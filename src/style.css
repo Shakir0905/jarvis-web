@@ -456,7 +456,6 @@ th { color: var(--dim); font-weight: 500; }
 main { position: relative; }
 header { position: absolute; top: 6px; left: 18px; right: 18px; height: 40px; z-index: 5; pointer-events: none; }
 header > *, .hright > * { pointer-events: auto; }
-#title, #bolt, .vseg { background: color-mix(in srgb, var(--bg, #05080d) 55%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-radius: 18px; }
-#title { padding: 6px 6px; pointer-events: auto; }
+#title { pointer-events: auto; }
 .hright > button.icon { display: none; }
 #chat { padding-top: 46px; }
