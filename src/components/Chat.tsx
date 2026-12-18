@@ -1,0 +1,89 @@
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { S, chat, emit, replySendStatus, resend, sendReplyDraft, sendText, stopRequest, type Item } from '../store';
+import { inline, md, mdCached, type Block } from '../md';
+
+const nearBottom = (el: HTMLElement) => el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+
+function flash(el: HTMLElement) {
+  if (el.tagName === 'BUTTON') { const t = el.textContent; el.textContent = 'Copied'; setTimeout(() => (el.textContent = t), 1200); }
+  else { el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 600); }
+}
+
+export function Chat() {
+  const box = useRef<HTMLDivElement>(null);
+  const stick = useRef(true);
+  const items = chat(S.mode);
+  const drafts = Object.entries(S.drafts).filter(([, d]) => d.mode === S.mode);
+  const typing = Object.entries(S.waiting).some(([id, w]) => w.mode === S.mode && !S.drafts[id]);
+
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (el && (S.forceBottom || stick.current)) { el.scrollTop = el.scrollHeight; stick.current = true; }
+    S.forceBottom = false;
+  });
+
+  const onClick = (e: React.MouseEvent) => {
+    const c = (e.target as HTMLElement).closest<HTMLElement>('[data-copy]');
+    if (c) navigator.clipboard.writeText(c.dataset.copy || '').then(() => flash(c));
+  };
+
+  return (
+    <div id="chat" ref={box} onScroll={e => (stick.current = nearBottom(e.currentTarget))} onClick={onClick}>
+      {items.map((it, i) => <Msg key={it.id + ":" + i} it={it} last={i === items.length - 1} />)}
+      {drafts.map(([id, d]) => (
+        <div key={'d' + id} className="msg bot draft"><div className="bubble"><Blocks blocks={md(d.text)} /><span className="caret" /></div></div>
+      ))}
+      {typing && <div className="msg bot typing"><div className="bubble"><i /><i /><i /></div></div>}
+    </div>
+  );
+}
+
+function Msg({ it, last }: { it: Item; last: boolean }) {
+  const w = it.mine && S.waiting[it.id];
+  if (it.mine) return (
+    <div className="msg mine">
+      <div className="bubble"><p dangerouslySetInnerHTML={{ __html: inline(it.text).replace(/\n/g, '<br>') }} /></div>
+      {(w || it.status === 'failed') && (
+        <div className="meta">
+          {it.status === 'failed' && <button className="mini bad" title="Not sent" onClick={() => resend(it.id)}>Retry</button>}
+          {w && <button className="mini stop" title="Stop" onClick={() => stopRequest(it.id)}>Stop</button>}
+        </div>
+      )}
+    </div>
+  );
+  return (
+    <div className="msg bot">
+      <div className="bubble">
+        <Blocks blocks={mdCached(it.text)} />
+        {last && !!it.options?.length && (
+          <div className="opts">{it.options.map(o => <button key={o.title} className="chip" onClick={() => sendText(o.reply)}>{o.title}</button>)}</div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Blocks({ blocks }: { blocks: Block[] }) {
+  return <>{blocks.map((b, i) => 'html' in b
+    ? <div key={i} className="blk" dangerouslySetInnerHTML={{ __html: b.html }} />
+    : <ReplyCard key={b.reply.token} {...b.reply} />)}</>;
+}
+
+const LABEL: Record<string, string> = { ready: 'Send', sending: 'Sending', sent: 'Sent', failed: 'Failed' };
+function ReplyCard({ token, dest, text }: { token: string; dest: string; text: string }) {
+  useEffect(() => replySendStatus(token), [token]);
+  const st = S.sendStates[token] || 'ready';
+  const v = S.edits[token] ?? text;
+  const ref = useRef<HTMLTextAreaElement>(null);
+  return (
+    <div className={'rcard' + (st === 'sent' ? ' sent' : '')}>
+      <div className="rhead"><span>Reply</span><span className="rdest">{dest}</span></div>
+      <textarea ref={ref} className="redit" rows={Math.min(10, v.split('\n').length + 1)} defaultValue={v} readOnly={st !== 'ready'}
+        onChange={e => { S.edits[token] = e.target.value; }} />
+      <div className="ract">
+        <button className="mini" onClick={e => { const b = e.currentTarget; navigator.clipboard.writeText(ref.current?.value || '').then(() => flash(b)); }}>Copy</button>
+        <button className="mini rsend" disabled={st !== 'ready'} onClick={() => { sendReplyDraft(token, text); emit(); }}>{LABEL[st] || 'Send'}</button>
+      </div>
+    </div>
+  );
+}

@@ -2,7 +2,7 @@
 from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
-OUT = Path(__file__).resolve().parent.parent / "icons"
+OUT = Path(__file__).resolve().parent.parent / "public" / "icons"
 ICE = (143, 216, 255)
 
 
