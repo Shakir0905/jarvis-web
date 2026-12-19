@@ -641,9 +641,19 @@ export async function replyDraft(ask = '') {
 }
 export async function replySend() {
   if (!R.token || !R.text.trim()) return;
-  const token = R.token;
-  S.edits[token] = R.text;
-  await sendReplyDraft(token, '');
+  const token = R.token, at = R.chat, text = R.text;
+  S.edits[token] = text;
+  // optimistic: the panel moves on at once; a failed send brings the chat back with the same text
+  sendReplyDraft(token, '');
+  replyClose();
+  const t0 = Date.now(), w = window.setInterval(() => {
+    const st = S.sendStates[token];
+    if (st === 'sent' || Date.now() - t0 > 120e3) clearInterval(w);
+    else if (st === 'failed') {
+      clearInterval(w); delete S.sendStates[token];
+      Object.assign(R, { chat: at, text, token, busy: false, error: 'Not sent, tap again' }); emit();
+    }
+  }, 1000);
 }
 
 export function chatsTick() {
