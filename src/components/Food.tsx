@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FOOD, S, escHooks, foodAct, sendText, startFryer } from '../store';
 import { Icon, SFicon } from './Icon';
+import { LS } from '../ls';
 
 // Food tab as an app screen, same as the iPhone app (voice-ios App/FoodHome.swift): icon tiles on the home page,
 // each opens its own page (back arrow or Esc returns). Data: the korzina cards (korzina-food / -orders / -delivery);
@@ -36,6 +37,10 @@ export function Food() {
   const delivery = cards.find(c => c.id === 'korzina-delivery');
   const cook = food.cook, rate = food.rate;
   const dishes: any[] = food.dishes || [];
+  // tiles hide by long press / right click (unused ones), the small + tile brings them all back
+  const [hidden, setHiddenS] = useState<string[]>(LS.get<string[]>('food.hide', []));
+  const setHidden = (h: string[]) => { LS.set('food.hide', h); setHiddenS(h); };
+  tileHide = { hidden, hide: (t: string) => setHidden([...hidden, t]) };
 
   useEffect(() => {
     const back = () => { if (saved.p === 'home') return false; go(saved.p === 'dish' ? { p: 'cook' } : { p: 'home' }); return true; };
@@ -53,6 +58,7 @@ export function Food() {
           : rate ? <Banner icon="star" title="How was it?" sub={rate.name || ''} onClick={() => go({ p: 'cook' })} /> : null}
         {orders && orders.actions?.length > 0 && <Banner icon="seal" title={orders.value || 'Order'} sub={orders.sub || 'Waiting for yes'} onClick={() => go({ p: 'orders' })} />}
         <div className="ftiles">
+          {hidden.length > 0 && <button className="ftile fshow" title="Show hidden tiles" onClick={() => setHidden([])}><Icon n="plus" s={16} /><em>{hidden.length} hidden</em></button>}
           <Tile title="Cook" icon="pan" sub={cook ? `Step ${(cook.i ?? 0) + 1}/${cook.n ?? 1}` : dishes.length ? `${dishes.length} dishes today` : 'Dishes of the day'} onClick={() => go({ p: 'cook' })} />
           <Tile title="Air fryer" icon="fan" sub={S.food.fryer || '7 programs'} onClick={() => go({ p: 'fryer' })} />
           <Tile title="Orders" icon="bag" sub={orders?.value || 'History'} onClick={() => go({ p: 'orders' })} />
@@ -206,8 +212,15 @@ function Head({ title, icon, back }: { title: string; icon: string; back: () => 
     </div>
   );
 }
+let tileHide = { hidden: [] as string[], hide: (_: string) => {} };
 function Tile({ title, icon, sub, onClick }: { title: string; icon: string; sub?: string; onClick: () => void }) {
-  return <button className="ftile" onClick={onClick}><span className="fic"><Icon n={icon} s={20} /></span><b>{title}</b>{sub && <em>{sub}</em>}</button>;
+  const press = useRef(0), long = useRef(false);
+  if (tileHide.hidden.includes(title)) return null;
+  const hide = () => tileHide.hide(title);
+  return <button className="ftile" onClick={() => { if (long.current) { long.current = false; return; } onClick(); }}
+    onContextMenu={e => { e.preventDefault(); hide(); }}
+    onTouchStart={() => { long.current = false; press.current = window.setTimeout(() => { long.current = true; hide(); }, 600); }}
+    onTouchEnd={() => clearTimeout(press.current)} onTouchMove={() => clearTimeout(press.current)}><span className="fic"><Icon n={icon} s={20} /></span><b>{title}</b>{sub && <em>{sub}</em>}</button>;
 }
 function Banner({ icon, title, sub, onClick }: { icon: string; title: string; sub: string; onClick: () => void }) {
   return <button className="fbanner" onClick={onClick}><span className="fic"><Icon n={icon} s={18} /></span>

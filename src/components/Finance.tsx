@@ -9,7 +9,7 @@ export function FinanceBalance() {
   const notes = B.text ? mdCached(B.text) : [];
   return (
     <div id="finance" className="pscroll">
-      {cards.length ? <CardTiles cards={cards} mode="finance" /> : <div className="xnote">No balance yet</div>}
+      {cards.length ? <CardTiles cards={cards} mode="finance" /> : null}
       <div className="psec"><span>Budget notes</span><em>budget.md{B.loading ? ' · loading' : ''}</em></div>
       {B.error && !B.text && <div className="xnote">{B.error}</div>}
       <div className="notes">{notes.map((b, i) => 'html' in b ? <div key={i} className="blk" dangerouslySetInnerHTML={{ __html: b.html }} /> : null)}</div>

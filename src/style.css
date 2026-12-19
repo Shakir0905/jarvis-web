@@ -497,3 +497,4 @@ header > *, .hright > * { pointer-events: auto; }
 #reply.rail .wcav { border: 0; padding: 0; cursor: pointer; }
 #reply.rail .wcav.new { box-shadow: 0 0 0 2px rgba(143, 216, 255, .7), 0 0 10px rgba(94, 196, 255, .5); }
 #reply .mini.flip svg { transform: scaleX(-1); }
+.ftile.fshow { opacity: .55; justify-content: center; align-items: center; gap: 4px; }
