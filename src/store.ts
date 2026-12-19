@@ -263,7 +263,19 @@ function mergeHistory(m: string, arr: Ev[]) {
   for (const h of fresh) replyHook.fn?.(m, h.text);
   const histTexts = new Set(hist.filter(h => h.mine).map(h => norm(h.text)));
   const pending = local.filter(i => i.mine && S.waiting[i.id] && !histTexts.has(norm(i.text)) && !head.includes(i));
-  chats[m] = [...head, ...hist, ...pending];
+  // replies newer than the transcript (it lags, e.g. across a restart) stay instead of vanishing
+  const last = hist[hist.length - 1];
+  let tail: Item[] = [];
+  if (last) {
+    const all = new Set(hist.map(h => (h.mine ? 'm' : 'r') + norm(h.text)));
+    for (let j = local.length - 1; j >= 0; j--) {
+      if (local[j].mine === last.mine && norm(local[j].text) === norm(last.text)) {
+        tail = local.slice(j + 1).filter(i => !all.has((i.mine ? 'm' : 'r') + norm(i.text)) && !pending.includes(i));
+        break;
+      }
+    }
+  }
+  chats[m] = [...head, ...hist, ...tail, ...pending];
   saveChat(m);
 }
 function hashStr(s: string) {
