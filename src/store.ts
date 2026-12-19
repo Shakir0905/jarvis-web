@@ -245,6 +245,7 @@ function mergeHistory(m: string, arr: Ev[]) {
   const hist: Item[] = arr.filter(x => typeof x.text === 'string')
     .map(x => ({ id: 'h' + hashStr((x.mine ? 'm' : 'r') + x.text), mine: !!x.mine, text: x.mine ? photoLabel(x.text) : x.text, options: x.options }));
   const local = chat(m);
+  if (!hist.length && local.length) return;   // empty transcript must not wipe the chat
   let head: Item[] = [];
   if (hist.length) {
     const first = hist[0];
