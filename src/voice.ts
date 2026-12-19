@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { emit, sendText, transcribe, S } from './store';
+import { emit, sendText, transcribe, S, replyHook } from './store';
 
 // One voice input for every text field (main composer, reply panel), same behaviour everywhere:
 // tap the mic to record, tap again to stop: the text lands in the field for review.
@@ -94,6 +94,44 @@ export function useVoice(ref: { current: Field | null }, hooks: VoiceHooks, prim
 // Hands-free: the mic stays on, every phrase (speech, then 0.8 s of silence) is recognized and sent to the current
 // session by itself, so features can be dictated one after another. Replies stay text. Tap the wave again to stop.
 export const HF = { on: false, heard: '' };
+// Replies in hands-free are read aloud: bloody's local TTS through the MSI tunnel (localhost:8767), else the browser voice.
+// The mic ignores sound while a reply plays (no echo loop); speaking a new phrase after it is the next turn.
+const TTS = location.origin === 'http://localhost:8787' ? 'http://localhost:8767/v1/tts' : '';
+let speaking = 0, hfMode = '';
+const sayQ: string[] = [];
+let sayBusy = false, cur: HTMLAudioElement | null = null;
+const clean = (t: string) => t.replace(/```[\s\S]*?(```|$)/g, ' ').replace(/`[^`]*`/g, ' ').replace(/https?:\S+/g, ' ')
+  .replace(/^\s*\|.*$/gm, ' ').replace(/[*_#>|]/g, ' ').replace(/\s+/g, ' ').trim();
+async function sayNext() {
+  if (sayBusy) return;
+  const s = sayQ.shift();
+  if (!s) { speaking = 0; return; }
+  sayBusy = true; speaking = 1;
+  try {
+    if (TTS) {
+      const r = await fetch(TTS, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: s, language: /[а-яё]/i.test(s) ? 'Russian' : 'Auto', wav: true }) });
+      if (r.ok && r.status !== 204) {
+        const url = URL.createObjectURL(await r.blob());
+        await new Promise<void>(res => { cur = new Audio(url); cur.onended = cur.onerror = () => res(); cur.play().catch(() => res()); });
+        URL.revokeObjectURL(url);
+      }
+    } else if ('speechSynthesis' in window) {
+      await new Promise<void>(res => { const u = new SpeechSynthesisUtterance(s); u.lang = 'ru-RU'; u.onend = u.onerror = () => res(); speechSynthesis.speak(u); });
+    }
+  } catch {}
+  cur = null; sayBusy = false;
+  speaking = sayQ.length ? 1 : performance.now() + 400;  // a short tail so the last word's echo is not heard as speech
+  sayNext();
+}
+function say(text: string) {
+  const t = clean(text);
+  if (!t) return;
+  for (const p of t.match(/[^.!?…]+[.!?…]*/g) || [t]) if (p.trim()) sayQ.push(p.trim());
+  sayNext();
+}
+function hush() { sayQ.length = 0; cur?.pause(); if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+
 let hfStop: (() => void) | null = null;
 export async function handsFree(on = !HF.on) {
   if (!on) { hfStop?.(); return; }
@@ -118,7 +156,7 @@ export async function handsFree(on = !HF.on) {
       let t = '';
       if (STT) try { t = await direct(blob, ext, false); } catch {}
       if (!t) try { t = (await transcribe(new Uint8Array(await blob.arrayBuffer()), ext)).trim(); } catch {}
-      if (t.length > 1) { HF.heard = t; emit(); sendText(t, mode); }
+      if (t.length > 1) { HF.heard = t; hfMode = mode; emit(); sendText(t, mode); }
     };
     rr.stop();
     if (alive) begin();
@@ -130,6 +168,7 @@ export async function handsFree(on = !HF.on) {
     if (!speech) floor = floor * 0.95 + Math.min(rms, 0.05) * 0.05;  // adaptive noise floor
     const loud = rms > Math.max(0.012, floor * 3);
     const now = performance.now();
+    if (speaking === 1 || speaking > now) { if (!speech) segStart = now; return; }
     if (loud) { speech = true; quiet = 0; }
     else if (speech) { quiet += 50; if (quiet >= 800) cut(true); }
     if (speech && now - segStart > 60e3) cut(true);         // one phrase at most a minute
@@ -137,10 +176,11 @@ export async function handsFree(on = !HF.on) {
   }, 50);
   begin();
   HF.on = true; HF.heard = ''; emit();
+  replyHook.fn = (m, text) => { if (m === hfMode) say(text); };
   hfStop = () => {
     alive = false; clearInterval(tick);
     if (r && r.state !== 'inactive') cut(speech);
     stream.getTracks().forEach(t => t.stop()); ctx.close();
-    HF.on = false; hfStop = null; emit();
+    HF.on = false; hfStop = null; replyHook.fn = null; hush(); emit();
   };
 }

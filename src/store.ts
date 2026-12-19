@@ -43,6 +43,9 @@ export const S = {
 // ---------- render plumbing ----------
 let version = 0, queued = false;
 const subs = new Set<() => void>();
+// hands-free voice (voice.ts) reads fresh replies aloud
+export const replyHook: { fn: ((mode: string, text: string) => void) | null } = { fn: null };
+
 export function emit() {
   if (queued) return;
   queued = true;
@@ -153,6 +156,7 @@ function onEvent(e: Ev) {
       }
       saveChat(m);
       if (m !== S.mode && !e.lookup) markUnread(m);
+      if (!prev && !e.lookup && !e.empty && text) replyHook.fn?.(m, text);
       break;
     }
     case 'reply_options': {
