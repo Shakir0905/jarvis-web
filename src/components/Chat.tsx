@@ -84,7 +84,7 @@ function Msg({ it, last, fresh }: { it: Item; last: boolean; fresh: boolean }) {
       <div className="bubble">
         <Blocks blocks={mdCached(last && it.options?.length ? noList(it.text) : it.text)} />
         {last && !!it.options?.length && (
-          <div className="olist">{it.options.map((o, n) => <button key={o.title} onClick={() => sendText(o.reply)}><i>{n + 1}.</i>{o.title}</button>)}</div>
+          <div className="olist">{it.options.map(o => <button key={o.title} onClick={() => sendText(o.reply)}>{o.title}</button>)}</div>
         )}
       </div>
     </div>

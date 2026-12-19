@@ -569,11 +569,12 @@ b, strong, .bubble b { color: #fff; font-weight: 600; }
 code { background: rgba(255, 255, 255, .07); }
 pre, .bubble pre { background: #15181b !important; border: 0 !important; }
 
-/* options: a quiet numbered list, the row is the button */
-.olist { display: flex; flex-direction: column; margin-top: 6px; }
-.olist button { text-align: left; padding: 5px 10px; margin-left: -10px; border-radius: 8px; color: var(--text); }
-.olist button i { font-style: normal; color: var(--dim); margin-right: 8px; font-variant-numeric: tabular-nums; }
-.olist button:hover { background: var(--panel); }
+/* options: a choice picker, each option is a tappable card */
+.olist { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; max-width: 560px; }
+.olist button { text-align: left; padding: 10px 14px; border-radius: 12px; background: var(--panel); color: var(--text);
+  font-weight: 500; line-height: 1.35; transition: background .12s, color .12s; }
+.olist button:hover { background: rgba(140,200,245,.12); color: var(--ice); }
+.olist button:active { transform: scale(.99); }
 
 /* one voice button: red while dictating, accent wave while hands-free */
 #composer .mic { touch-action: none; user-select: none; -webkit-user-select: none; }
