@@ -199,7 +199,7 @@ export function Composer() {
           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); }
           else if (e.key === 'Tab' && !e.ctrlKey && !ref.current!.value && sug) { e.preventDefault(); ref.current!.value = sug; grow(); }
         }} />
-      <button className={'icon wave' + (HF.on ? ' hf' : '')} title={HF.on ? 'Voice mode on · tap to stop' : 'Voice mode: just talk, each phrase is sent'} onClick={() => handsFree()}>
+      <button className={'icon wave' + (HF.on ? (HF.mode === S.mode ? ' hf' : ' hfaway') : '')} title={!HF.on ? 'Voice mode: just talk, each phrase is sent' : HF.mode === S.mode ? 'Voice mode on · tap to stop' : 'Voice mode is on in another tab · tap to move it here'} onClick={() => handsFree(!(HF.on && HF.mode === S.mode))}>
         <Icon n="wave" s={17} />
       </button>
       <button className={'icon mic' + (rec ? ' ' + rec : '')} title={rec === 'rec' ? 'Stop' : rec === 'busy' ? 'Recognizing' : 'Dictate'} onClick={mic}>

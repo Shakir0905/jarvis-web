@@ -93,7 +93,8 @@ export function useVoice(ref: { current: Field | null }, hooks: VoiceHooks, prim
 
 // Hands-free: the mic stays on, every phrase (speech, then 0.8 s of silence) is recognized and sent to the current
 // session by itself, so features can be dictated one after another. Replies stay text. Tap the wave again to stop.
-export const HF = { on: false, heard: '' };
+// voice mode belongs to the tab it was turned on in: phrases go there whatever tab is open; turning it on in another tab moves it
+export const HF = { on: false, heard: '', mode: '' };
 // noise, fillers and whisper hallucinations are not sent; a lone word only if it is a real short answer
 const OK1 = /^(да|нет|ок|окей|стоп|хватит|давай|хорошо|отлично|понял|работает|нравится|слышу|спасибо|продолжай|готово|верно|согласен|отмена|yes|no|stop)$/i;
 function junk(t: string) {
@@ -144,7 +145,7 @@ function hush() { sayQ.length = 0; cur?.pause(); if ('speechSynthesis' in window
 let hfStop: (() => void) | null = null;
 export async function handsFree(on = !HF.on) {
   if (!on) { hfStop?.(); return; }
-  if (HF.on) return;
+  if (HF.on) { HF.mode = hfMode = S.mode; emit(); return; }
   let stream: MediaStream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch { return; }
   // the level is measured in the audio thread (ScriptProcessor), not a page timer: works with the window in the background or minimized
@@ -159,7 +160,7 @@ export async function handsFree(on = !HF.on) {
     r.start();
   };
   const cut = (keep: boolean) => {
-    const rr = r!, ext = extOf(rr.mimeType), mode = S.mode;
+    const rr = r!, ext = extOf(rr.mimeType), mode = HF.mode;
     rr.onstop = async () => {
       if (!keep || !parts.length) return;
       const blob = new Blob(parts, { type: rr.mimeType });
@@ -186,7 +187,7 @@ export async function handsFree(on = !HF.on) {
     else if (!speech && now - segStart > 8e3) cut(false);   // drop long silence, keep the buffer small
   };
   begin();
-  HF.on = true; HF.heard = ''; emit();
+  HF.on = true; HF.heard = ''; HF.mode = hfMode = S.mode; emit();
   replyHook.fn = (m, text) => { if (m === hfMode) say(text); };
   hfStop = () => {
     alive = false; sp.onaudioprocess = null; sp.disconnect();
