@@ -159,6 +159,16 @@ export async function handsFree(on = !HF.on) {
     r.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
     r.start();
   };
+  // a phrase cut mid-thought (whisper ends it with "...") waits for the next one and goes out joined with it
+  const DOTS = /\s*(\.\.\.|…)$/;
+  let pend = '', pendTimer = 0;
+  const go = (t: string, mode: string) => { if (!junk(t)) { HF.heard = t; hfMode = mode; emit(); sendText(t, mode); } };
+  const push = (t: string, mode: string) => {
+    clearTimeout(pendTimer);
+    t = [pend.replace(DOTS, ''), t].filter(Boolean).join(' '); pend = '';
+    if (alive && DOTS.test(t)) { pend = t; pendTimer = window.setTimeout(() => { const p = pend; pend = ''; go(p.replace(DOTS, ''), mode); }, 4000); return; }
+    go(t, mode);
+  };
   const cut = (keep: boolean) => {
     const rr = r!, ext = extOf(rr.mimeType), mode = HF.mode;
     rr.onstop = async () => {
@@ -167,7 +177,7 @@ export async function handsFree(on = !HF.on) {
       let t = '';
       if (STT) try { t = await direct(blob, ext, false); } catch {}
       if (!t) try { t = (await transcribe(new Uint8Array(await blob.arrayBuffer()), ext)).trim(); } catch {}
-      if (!junk(t)) { HF.heard = t; hfMode = mode; emit(); sendText(t, mode); }
+      push(t, mode);
     };
     rr.stop();
     if (alive) begin();
@@ -181,8 +191,8 @@ export async function handsFree(on = !HF.on) {
     const loud = rms > Math.max(0.012, floor * 3);
     const now = performance.now();
     if (speaking === 1 || speaking > now) { if (!speech) segStart = now; return; }
-    if (loud) { speech = true; quiet = 0; }
-    else if (speech) { quiet += step; if (quiet >= 800) cut(true); }
+    if (loud) { if (!speech) clearTimeout(pendTimer); speech = true; quiet = 0; }
+    else if (speech) { quiet += step; if (quiet >= 1200) cut(true); }
     if (speech && now - segStart > 60e3) cut(true);         // one phrase at most a minute
     else if (!speech && now - segStart > 8e3) cut(false);   // drop long silence, keep the buffer small
   };
