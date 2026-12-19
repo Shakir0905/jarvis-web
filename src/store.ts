@@ -616,7 +616,16 @@ export async function chatsAll() {
 setInterval(chatsAll, 600e3); setTimeout(chatsAll, 8e3);
 const lastIn = (c: WorkChat) => [...c.msgs].reverse().find(m => m.who !== 'me');
 const seenKey = (c: WorkChat) => `${c.id}:${lastIn(c)?.id || 0}`;
-export const R = { chat: null as null | { mode: string; id: number }, text: '', token: '', busy: false, error: '', seen: LS.get<string[]>('reply.seen', []) };
+export const R = { chat: null as null | { mode: string; id: number }, text: '', token: '', busy: false, error: '', seen: LS.get<string[]>('reply.seen', []), min: LS.get<boolean>('reply.min', false) };
+// collapse the panel to its rail (the chat stays), or expand it back (no chat: the newest incoming, else the latest work chat)
+export function replyToggle(min: boolean) {
+  R.min = min; LS.set('reply.min', min);
+  if (!min && !replyChat()) {
+    const n = incoming()[0] || Object.entries(W.data).flatMap(([mode, v]) => (v.chats || []).map(chat => ({ mode, chat }))).sort((a, b) => b.chat.at - a.chat.at)[0];
+    if (n) { replyOpen(n.mode, n.chat.id); return; }
+  }
+  emit();
+}
 // unread incoming messages not handled yet (newest first)
 export function incoming() {
   const out: { mode: string; chat: WorkChat }[] = [];
@@ -626,7 +635,7 @@ export function incoming() {
 }
 export const replyChat = () => R.chat ? W.data[R.chat.mode]?.chats.find(c => c.id === R.chat!.id) || null : null;
 export function replyOpen(mode: string, id: number) {
-  R.chat = { mode, id }; R.text = ''; R.token = ''; R.error = '';
+  R.chat = { mode, id }; R.text = ''; R.token = ''; R.error = ''; R.min = false; LS.set('reply.min', false);
   replyDraft();
 }
 export function replyClose(done = true) {

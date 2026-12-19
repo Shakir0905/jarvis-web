@@ -1,6 +1,6 @@
 import { Icon } from './Icon';
 import { useEffect, useRef, useState } from 'react';
-import { R, S, transcribe, label, replyChat, replyClose, replyDraft, replySend, incoming } from '../store';
+import { R, S, transcribe, label, replyChat, replyClose, replyDraft, replySend, replyToggle, replyOpen, incoming } from '../store';
 import { ago } from '../code';
 
 // Right panel: an incoming work-chat message with a ready reply. Send = tap; the line below asks Claude to rework it.
@@ -42,14 +42,26 @@ export function ReplyPanel() {
     window.addEventListener('keydown', k, true);
     return () => window.removeEventListener('keydown', k, true);
   }, []);
-  if (!R.chat || !c) return null;
+  if (!R.chat || !c || R.min) {
+    const inc = incoming();
+    return (
+      <aside id="reply" className="rail">
+        <button className="mini" title="Open" onClick={() => replyToggle(false)}><Icon n="left" s={16} /></button>
+        {inc.slice(0, 8).map(n => (
+          <button key={n.chat.id} className="wcav new" title={n.chat.name} onClick={() => replyOpen(n.mode, n.chat.id)}>
+            {n.chat.img ? <img src={n.chat.img} alt="" /> : <span>{n.chat.name.slice(0, 1).toUpperCase()}</span>}</button>
+        ))}
+      </aside>
+    );
+  }
   const more = incoming().filter(x => x.chat.id !== c.id).length;
   return (
     <aside id="reply">
       <div className="rph">
         <div className="wcav">{c.img ? <img src={c.img} alt="" /> : <span>{c.name.slice(0, 1).toUpperCase()}</span>}</div>
         <div className="rpt"><b>{c.name}</b><em>{label(R.chat.mode)} · {ago(c.at) === 'now' ? 'now' : ago(c.at) + ' ago'}{more ? ` · +${more}` : ''}</em></div>
-        <button className="mini" title="Close" onClick={() => replyClose()}>✗</button>
+        <button className="mini flip" title="Collapse" onClick={() => replyToggle(true)}><Icon n="left" s={16} /></button>
+        <button className="mini" title="Done" onClick={() => replyClose()}>✗</button>
       </div>
       <div className="rpmsgs">
         {c.msgs.slice(-5).map(m => (
