@@ -332,7 +332,7 @@ setInterval(() => {
   let changed = false;
   for (const [id, w] of Object.entries(S.waiting)) {
     if (now - w.at > 6 * 3600e3) { clearWaiting(id); changed = true; continue; }
-    if (!w.acked && S.online && now - (w.last || w.at) > 25e3 && (w.tries || 1) < 8) { w.last = now; resend(id); }
+    if (!w.acked && S.online && now - (w.last || w.at) > 20e3 && (w.tries || 1) < 60) { w.last = now; resend(id); }
   }
   for (const [id, d] of Object.entries(S.drafts)) if (now - d.at > 10 * 60e3 && !S.waiting[id]) { delete S.drafts[id]; changed = true; }
   if (changed) emit();

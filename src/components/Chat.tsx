@@ -124,9 +124,9 @@ function Mine({ it, w, fresh }: { it: Item; w: boolean; fresh: boolean }) {
   return (
     <div className="msg mine">
       <div className={'bubble' + (stage ? ' lay-' + stage : '')}>{it.photo && <img className="mphoto" src={it.photo} alt="" />}<p dangerouslySetInnerHTML={{ __html: inline(stage === 'out' ? it.text : text).replace(/\n/g, '<br>') }} /></div>
-      {(w || it.status === 'failed') && (
+      {(w || (it.status === 'failed' && !S.waiting[it.id])) && (
         <div className="meta">
-          {it.status === 'failed' && <button className="mini bad" title="Not sent" onClick={() => resend(it.id)}>Retry</button>}
+          {it.status === 'failed' && !w && <button className="mini bad" title="Not sent" onClick={() => resend(it.id)}>Retry</button>}
           {w && <button className="mini stop" title="Stop" onClick={() => stopRequest(it.id)}>Stop</button>}
         </div>
       )}
