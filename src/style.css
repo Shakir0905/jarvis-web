@@ -188,9 +188,10 @@ th { color: var(--dim); font-weight: 500; }
 .opts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .draft .bubble { opacity: .85; }
 .caret { display: inline-block; width: 7px; height: 14px; background: var(--ice); margin-left: 2px; vertical-align: -2px; animation: blink 1s steps(2) infinite; box-shadow: 0 0 6px var(--ice2); }
-.typing .bubble { display: flex; gap: 5px; padding: 8px 2px; }
-.typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--ice); opacity: .3; animation: pulse 1.2s infinite; }
-.typing i:nth-child(2) { animation-delay: .2s; } .typing i:nth-child(3) { animation-delay: .4s; }
+/* in progress: one soft glowing ice light, breathing */
+.typing { padding: 10px 4px; }
+.typing .glow { display: block; width: 10px; height: 10px; border-radius: 50%; background: var(--ice); box-shadow: 0 0 10px 2px rgba(140,200,245,.55); animation: glow 1.6s ease-in-out infinite; }
+@keyframes glow { 50% { opacity: .45; transform: scale(.8); box-shadow: 0 0 4px 1px rgba(140,200,245,.3); } }
 @keyframes pulse { 50% { opacity: 1; box-shadow: 0 0 8px var(--ice2); } }
 @keyframes blink { 50% { opacity: 0; } }
 

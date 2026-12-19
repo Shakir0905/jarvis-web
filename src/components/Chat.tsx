@@ -62,7 +62,7 @@ export function Chat() {
       {drafts.map(([id, d]) => (
         <div key={'d' + id} className="msg bot draft"><div className="bubble"><Blocks blocks={md(d.text)} /><span className="caret" /></div></div>
       ))}
-      {typing && <div className="msg bot typing"><div className="bubble"><i /><i /><i /></div></div>}
+      {typing && <div className="msg bot typing"><i className="glow" /></div>}
     </div>
   );
 }
