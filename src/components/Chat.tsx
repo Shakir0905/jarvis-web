@@ -94,7 +94,7 @@ function Msg({ it, last, fresh }: { it: Item; last: boolean; fresh: boolean }) {
       <div className="bubble">
         <Blocks blocks={mdCached(opts?.length ? noList(it.text) : it.text)} />
         {!!opts?.length && (
-          <div className={'olist' + (last ? '' : ' old')}>{opts.map(o => <button key={o.title} onClick={() => sendText(o.reply)}>{o.title}</button>)}</div>
+          <div className={'olist' + (last ? '' : ' old')}>{opts.map(o => <button key={o.title} onClick={() => sendText(o.reply)}>{o.title.replace(/^\s*\d+[.)]\s+/, '')}</button>)}</div>
         )}
       </div>
     </div>
