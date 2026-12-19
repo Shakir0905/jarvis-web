@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { S, fixText, label, sendPhoto, sendText, transcribe } from '../store';
+import { S, fixText, label, sendPhoto, sendText } from '../store';
+import { useVoice } from '../voice';
 import { LS } from '../ls';
 import { inputRef } from '../focus';
 import { fix } from '../layout';
@@ -24,8 +25,6 @@ async function toAtt(f: Blob): Promise<Att | null> {
   } catch { return null; }
 }
 const imageOf = (dt: DataTransfer | null) => [...(dt?.files || [])].find(f => f.type.startsWith('image/'));
-const MIME = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'].find(t => window.MediaRecorder?.isTypeSupported(t)) || '';
-const extOf = (mime: string) => mime.includes('ogg') ? 'ogg' : mime.includes('mp4') ? 'm4a' : 'webm';
 
 // Enter sends, Shift+Enter breaks the line, Tab takes the suggested prompt; the draft is kept per tab.
 // Ctrl+V or drag-drop of an image attaches it (one per tab), sent as a photo with the text as caption.
@@ -38,8 +37,6 @@ export function Composer() {
   const [atts, setAtts] = useState<Record<string, Att>>({});
   const attach = async (f: Blob, m = S.mode) => { const a = await toAtt(f); if (a) setAtts(x => ({ ...x, [m]: a })); };
   const att = atts[S.mode];
-  const [rec, setRec] = useState<'' | 'rec' | 'busy'>('');
-  const recorder = useRef<MediaRecorder | null>(null);
   const lay = useRef({ timer: 0, hold: false, anim: false });
   // typo fixes: done results by text (a fixed text maps to itself), the in-flight one
   const typo = useRef({ done: new Map<string, string>(), text: '', p: null as Promise<string> | null });
@@ -141,82 +138,29 @@ export function Composer() {
     lay.current.hold = true;   // spoken text is never layout-converted
     grow(); save();
   };
-  // Mic. On the MSI local front (localhost:8787) audio goes straight to bloody's whisper through an ssh tunnel
-  // (localhost:8766), re-recognized every second while speaking, so words show up live like on the iPhone.
-  // Anywhere else, or if the tunnel is down, the recording goes through the relay once it stops.
-  const STT = location.origin === 'http://localhost:8787' ? 'http://localhost:8766/v1/audio/transcriptions' : '';
-  const direct = async (blob: Blob, ext: string, live: boolean) => {
-    const f = new FormData();
-    f.append('file', blob, 'a.' + ext); f.append('model', 'whisper-1'); if (live) f.append('profile', 'jarvis-live');
-    const r = await fetch(STT, { method: 'POST', body: f });
-    if (!r.ok) throw new Error('stt ' + r.status);
-    const t = String((await r.json()).text || '').trim();
-    return /субтитр|продолжение следует|dimatorzok/i.test(t) ? '' : t;
-  };
-  // Space while recording: stop and send the recognized text right away
-  const sendAfter = useRef(false);
+  // Mic (shared voice.ts): live words at the caret, final text kept for review; stopped by Space = sent
   const sendRef = useRef<() => void>(() => {});
-  const micRef = useRef<() => void>(() => {});
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => {
-      if (e.code !== 'Space' || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
-      if (!recorder.current && ((e.target as HTMLElement).closest?.('#reply') || document.querySelector('#reply .rpv.rec'))) return;  // reply panel has its own
-      if (!recorder.current) {
-        // Space in an empty input starts recording
-        const i = ref.current, t = e.target as HTMLElement;
-        if (!i || i.value.trim() || (t !== i && t.closest?.('input,textarea,select,button'))) return;
-        e.preventDefault(); e.stopPropagation(); micRef.current(); return;
-      }
-      e.preventDefault(); e.stopPropagation();
-      sendAfter.current = true; recorder.current.stop();
-    };
-    window.addEventListener('keydown', k, true);
-    return () => window.removeEventListener('keydown', k, true);
-  }, []);
-  const mic = async () => {
-    if (rec === 'busy') return;
-    sendAfter.current = false;
-    if (recorder.current) { recorder.current.stop(); return; }
-    let stream: MediaStream;
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return; }
-    const r = new MediaRecorder(stream, MIME ? { mimeType: MIME } : undefined);
-    const parts: Blob[] = [], m = S.mode, ext = extOf(r.mimeType), i = ref.current!;
-    const at = i.selectionStart, before = i.value.slice(0, at), after = i.value.slice(i.selectionEnd);
-    const lead = before && !/\s$/.test(before) ? ' ' : '';
-    let busy = false, ok = !!STT, done = false;
-    const show = (t: string) => {
-      if (S.mode !== m) return;
-      i.value = before + (t ? lead + t : '') + after;
-      const c = (before + (t ? lead + t : '')).length; i.setSelectionRange(c, c);
-      lay.current.hold = true; grow();
-    };
-    r.ondataavailable = e => {
-      if (e.data.size) parts.push(e.data);
-      if (!ok || busy || done || r.state !== 'recording') return;
-      busy = true;
-      direct(new Blob(parts, { type: r.mimeType }), ext, true).then(t => { if (!done) show(t); }).catch(() => { ok = false; }).finally(() => { busy = false; });
-    };
-    r.onstop = async () => {
-      done = true;
-      stream.getTracks().forEach(t => t.stop());
-      recorder.current = null;
-      if (!parts.length) { setRec(''); return; }
-      setRec('busy');
-      const blob = new Blob(parts, { type: r.mimeType });
-      if (STT) {
-        try { const t = await direct(blob, ext, false); show(t); if (S.mode !== m) insert(t, m); save(); setRec(''); if (sendAfter.current && S.mode === m) sendRef.current(); return; } catch { show(''); }
-      }
-      try { insert((await transcribe(new Uint8Array(await blob.arrayBuffer()), ext)).trim(), m); } catch {}
-      setRec('');
-      if (sendAfter.current && S.mode === m) sendRef.current();
-    };
-    recorder.current = r;
-    r.start(STT ? 1000 : undefined);
-    setRec('rec');
+  const vs = useRef({ m: '', before: '', after: '', lead: '' });
+  const show = (t: string) => {
+    const i = ref.current!, v = vs.current;
+    if (S.mode !== v.m) return;
+    i.value = v.before + (t ? v.lead + t : '') + v.after;
+    const c = (v.before + (t ? v.lead + t : '')).length; i.setSelectionRange(c, c);
+    lay.current.hold = true; grow();
   };
-  useEffect(() => () => recorder.current?.stop(), []);
-  sendRef.current = () => send();
-  micRef.current = () => { mic(); };
+  const voice = useVoice(ref, {
+    onStart: () => {
+      const i = ref.current!, at = i.selectionStart ?? i.value.length, before = i.value.slice(0, at);
+      vs.current = { m: S.mode, before, after: i.value.slice(i.selectionEnd ?? at), lead: before && !/\s$/.test(before) ? ' ' : '' };
+    },
+    onLive: show,
+    onDone: (t, send) => {
+      const m = vs.current.m;
+      if (S.mode === m) { show(t); save(); } else insert(t, m);
+      if (send && S.mode === m) sendRef.current();
+    },
+  }, true);
+  const rec = voice.state, mic = () => voice.toggle();
   const send = () => {
     const i = ref.current!, hold = lay.current.hold, v = hold ? i.value : fix(i.value);   // an undone fix is sent as typed
     if (!v.trim() && !att) return;
