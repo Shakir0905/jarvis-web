@@ -540,7 +540,7 @@ code, pre { font-weight: 450; }
 .haze { display: none; }
 #app { background: none; }
 *, *::before, *::after { text-shadow: none !important; }
-*:not(.popover):not(#effortpop):not(#limitspop) { box-shadow: none !important; }
+*:not(.popover):not(#effortpop):not(#limitspop):not(.trun):not(.glow) { box-shadow: none !important; }
 svg, .tab svg, .tab.on svg { filter: none !important; }
 body { font-weight: 400; letter-spacing: -.005em; }
 b, strong, .bubble b { color: #fff; font-weight: 600; }
@@ -585,3 +585,16 @@ pre, .bubble pre { background: #15181b !important; border: 0 !important; }
 #composer .wave.hfaway { color: var(--ice); opacity: .55; }
 .s-food > #food:only-child { flex: 1; max-height: none; }
 .olist.old button { opacity: .5; }
+
+/* reading: Golos Text (screen-first, made for Cyrillic) for everything you read and write in chat; Inter stays for the UI chrome */
+.msg .bubble, #composer textarea, .olist button, .rcard .redit {
+  font-family: "Golos Text Variable", "Inter Variable", system-ui, sans-serif;
+  font-feature-settings: 'kern', 'liga', 'calt'; font-optical-sizing: auto;
+  letter-spacing: 0; word-spacing: .02em; hyphens: auto; text-wrap: pretty;
+}
+.msg .bubble { font-size: 15.5px; line-height: 1.62; }
+.msg.bot .bubble { max-width: 70ch; }
+.msg .bubble p { margin: 0 0 .7em; } .msg .bubble p:last-child { margin-bottom: 0; }
+.msg .bubble li { margin: .2em 0; }
+.msg .bubble b, .msg .bubble strong { font-weight: 600; }
+.msg .bubble h1, .msg .bubble h2, .msg .bubble h3 { text-wrap: balance; }

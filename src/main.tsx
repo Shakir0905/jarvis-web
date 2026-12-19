@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './components/App';
 import { connect, pairWith } from './store';
 import '@fontsource-variable/inter';
+import '@fontsource-variable/golos-text';
 import '@fontsource-variable/jetbrains-mono';
 import './style.css';
 
