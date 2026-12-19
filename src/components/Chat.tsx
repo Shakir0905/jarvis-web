@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { S, chat, emit, fixText as remoteFix, replySendStatus, resend, sendReplyDraft, sendText, stopRequest, type Item } from '../store';
 import { inline, md, mdCached, type Block } from '../md';
 import { fix } from '../layout';
+import { Icon } from './Icon';
 
 const nearBottom = (el: HTMLElement) => el.scrollHeight - el.scrollTop - el.clientHeight < 120;
 // per tab: where the chat was left (null = stuck to the bottom), restored before paint on return
@@ -97,7 +98,7 @@ function Msg({ it, last, fresh }: { it: Item; last: boolean; fresh: boolean }) {
           <div className={'olist' + (last ? '' : ' old')}>{opts.map(o => <button key={o.title} onClick={() => sendText(o.reply)}>{o.title.replace(/^\s*\d+[.)]\s+/, '')}</button>)}</div>
         )}
       </div>
-      <button className="rq" title="Reply" onClick={() => { S.quotes[S.mode] = it.text; emit(); document.getElementById('input')?.focus(); }}>Reply</button>
+      <button className="rq" title="Reply" onClick={() => { S.quotes[S.mode] = it.text; emit(); document.getElementById('input')?.focus(); }}><Icon n="reply" s={15} /></button>
     </div>
   );
 }
