@@ -381,6 +381,11 @@ export function jumpGroup(n: number) {
   const last = LS.get<Record<string, string>>('groupLast', {})[n];
   switchTo(g.includes(last) ? last : g[0]);
 }
+// Ctrl+Tab: next group (sidebar icon), landing on that group's last used tab
+export function cycleGroup(step: number) {
+  const gs = tabGroups(), i = gs.findIndex(g => g.includes(S.mode));
+  jumpGroup(((i < 0 ? 0 : i + step) % gs.length + gs.length) % gs.length);
+}
 export function cycleTab(step: number) {
   const all = tabList();
   const i = all.indexOf(S.mode);
