@@ -26,6 +26,8 @@ export function ProjectChats() {
           const all = !!open[c.id], msgs = all ? c.msgs : c.msgs.slice(-3), href = link(c);
           return (
             <div key={c.id} className={'titem wc' + (c.unread ? ' unread' : '')} onClick={() => setOpen({ ...open, [c.id]: !all })}>
+              <div className="wcav">{c.img ? <img src={c.img} alt="" /> : <span>{c.name.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 1).toUpperCase()}</span>}</div>
+              <div className="wcb">
               <div className="trowh">
                 <b>{href ? <a href={href} onClick={e => e.stopPropagation()}>{c.name}</a> : c.name}{c.unread > 0 && <i className="wcn">{c.unread}</i>}</b>
                 <em>{ago(c.at) === "now" ? "now" : ago(c.at) + " ago"}</em>
@@ -35,6 +37,7 @@ export function ProjectChats() {
                   {c.group || m.who === 'me' ? <span className="wcw">{m.who === 'me' ? 'Me' : m.who}</span> : null}{m.text}
                 </div>
               ))}
+              </div>
             </div>
           );
         })}

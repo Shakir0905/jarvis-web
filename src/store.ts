@@ -584,7 +584,7 @@ export async function xOpen(kind: XView['kind'], args: { title: string; path?: s
 
 // ---------- work chats of a project tab (Telegram folder, collected on the server every 2 min) ----------
 export type WorkMsg = { id: number; who: string; text: string; at: number };
-export type WorkChat = { id: number; name: string; group: boolean; unread: number; at: number; msgs: WorkMsg[] };
+export type WorkChat = { img?: string; id: number; name: string; group: boolean; unread: number; at: number; msgs: WorkMsg[] };
 export const W = { data: LS.get<Record<string, { at: number; chats: WorkChat[] }>>('chats.by', {}), error: '', busy: false, timer: 0, at: {} as Record<string, number> };
 export async function chatsPoll(force = false) {
   const mode = S.mode;
