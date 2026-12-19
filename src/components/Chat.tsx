@@ -74,17 +74,27 @@ function noList(t: string) {
   return j && j < ls.length ? ls.slice(0, j).join('\n') : t;
 }
 
+// a trailing numbered list right after a question is a choice even when the bot sent no options event
+function parseOpts(t: string) {
+  const ls = t.trimEnd().split('\n'); let j = ls.length;
+  const got: string[] = [];
+  while (j && /^\s*\d+[.)]\s+\S/.test(ls[j - 1])) got.unshift(ls[--j].replace(/^\s*\d+[.)]\s+/, '').replace(/\*\*/g, '').trim());
+  if (got.length < 2 || !ls.slice(Math.max(0, j - 3), j).some(l => l.includes('?'))) return undefined;
+  return got.map(x => ({ title: x, reply: x }));
+}
+
 const optKind = (t: string) => /^(да|yes|ok|ок|отлично|работает|нравится|go)\b/i.test(t) ? 'yes' : /^(нет|no|отмена|cancel|stop|не )/i.test(t) ? 'no' : '';
 
 function Msg({ it, last, fresh }: { it: Item; last: boolean; fresh: boolean }) {
   const w = it.mine && S.waiting[it.id];
   if (it.mine) return <Mine it={it} w={!!w} fresh={fresh} />;
+  const opts = it.options?.length ? it.options : parseOpts(it.text);
   return (
     <div className="msg bot">
       <div className="bubble">
-        <Blocks blocks={mdCached(last && it.options?.length ? noList(it.text) : it.text)} />
-        {last && !!it.options?.length && (
-          <div className="olist">{it.options.map(o => <button key={o.title} onClick={() => sendText(o.reply)}>{o.title}</button>)}</div>
+        <Blocks blocks={mdCached(opts?.length ? noList(it.text) : it.text)} />
+        {!!opts?.length && (
+          <div className={'olist' + (last ? '' : ' old')}>{opts.map(o => <button key={o.title} onClick={() => sendText(o.reply)}>{o.title}</button>)}</div>
         )}
       </div>
     </div>
