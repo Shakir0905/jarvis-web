@@ -1,11 +1,11 @@
 :root {
   --bg: #05080d;
-  --panel: rgba(150, 205, 255, .045);
-  --panel2: rgba(150, 205, 255, .08);
-  --line: rgba(160, 215, 255, .10);
-  --text: #dbe8f2;
-  --dim: #7f95a8;
-  --ice: #8fd8ff;
+  --panel: rgba(150, 205, 255, .065);
+  --panel2: rgba(150, 205, 255, .12);
+  --line: rgba(160, 215, 255, .17);
+  --text: #f2f8fd;
+  --dim: #a9bed0;
+  --ice: #a6e2ff;
   --ice2: #5ec4ff;
   --alarm: #ff6a3d;
   --r: 12px;
@@ -17,14 +17,16 @@ html, body, #root { height: 100%; margin: 0; }
 body {
   background: var(--bg);
   color: var(--text);
-  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Ubuntu, Roboto, sans-serif;
+  font: 450 15px/1.55 "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-feature-settings: 'cv11', 'ss01', 'ss03', 'tnum';
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility;
   overflow: hidden;
 }
 .haze {
   position: fixed; inset: 0; pointer-events: none; z-index: 0;
   background:
-    radial-gradient(60vw 50vh at 12% -10%, rgba(94, 196, 255, .13), transparent 70%),
-    radial-gradient(50vw 40vh at 100% 110%, rgba(120, 210, 255, .08), transparent 70%),
+    radial-gradient(60vw 50vh at 12% -10%, rgba(94, 196, 255, .18), transparent 70%),
+    radial-gradient(50vw 40vh at 100% 110%, rgba(120, 210, 255, .11), transparent 70%),
     radial-gradient(30vw 30vh at 70% 30%, rgba(180, 230, 255, .03), transparent 70%);
 }
 button:focus { outline: none; }
@@ -47,7 +49,7 @@ a:hover { text-decoration: underline; }
 .logo { width: 84px; height: 84px; margin: auto; border-radius: 50%;
   border: 2px solid var(--ice); box-shadow: 0 0 24px rgba(94, 196, 255, .55), inset 0 0 18px rgba(94, 196, 255, .35); }
 #paircode { width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r);
-  padding: 12px; resize: none; outline: none; font-family: ui-monospace, monospace; font-size: 12px; }
+  padding: 12px; resize: none; outline: none; font-family: "JetBrains Mono Variable", ui-monospace, monospace; font-size: 12px; }
 #paircode:focus { border-color: rgba(143, 216, 255, .35); }
 .pairrow { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
 #pairerr { color: var(--alarm); font-size: 12px; }
@@ -162,7 +164,7 @@ header { display: flex; align-items: center; gap: 14px; height: 48px; flex: none
 .meta { display: flex; gap: 6px; align-items: center; margin-top: 3px; }
 .mini.bad { color: var(--alarm); }
 .blk > :last-child { margin-bottom: 0; }
-code { font-family: ui-monospace, "JetBrains Mono", monospace; font-size: 12.5px; background: rgba(150, 205, 255, .08); padding: 1px 5px; border-radius: 5px; }
+code { font-family: "JetBrains Mono Variable", ui-monospace, monospace; font-size: 12.5px; background: rgba(150, 205, 255, .08); padding: 1px 5px; border-radius: 5px; }
 code.copy { cursor: copy; }
 code.copy:hover { background: rgba(94, 196, 255, .18); }
 code.flash { background: rgba(94, 196, 255, .4); }
@@ -242,7 +244,7 @@ th { color: var(--dim); font-weight: 500; }
 .xempty { padding: 30px 12px; color: var(--dim); text-align: center; }
 .xview { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .vh { display: flex; align-items: center; gap: 6px; padding: 4px 8px 6px; flex: none; border-bottom: 1px solid var(--line); }
-.vt { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ice); font-family: ui-monospace, monospace; font-size: 12px; }
+.vt { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ice); font-family: "JetBrains Mono Variable", ui-monospace, monospace; font-size: 12px; }
 .vbody { flex: 1; overflow: auto; }
 .src, .dt { border-collapse: collapse; font: 12px/1.5 ui-monospace, "JetBrains Mono", monospace; width: 100%; }
 .src td, .dt td { border: 0; padding: 0 8px 0 0; white-space: pre; vertical-align: top; }
@@ -260,7 +262,7 @@ th { color: var(--dim); font-weight: 500; }
 .dt tr.dh td { color: var(--ice); opacity: .6; padding: 6px 8px 2px; background: rgba(94, 196, 255, .04); }
 .dfile { margin-bottom: 14px; }
 .dfh { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; gap: 8px; padding: 5px 8px; background: rgba(12, 22, 33, .97);
-  border-bottom: 1px solid var(--line); font-family: ui-monospace, monospace; font-size: 12px; }
+  border-bottom: 1px solid var(--line); font-family: "JetBrains Mono Variable", ui-monospace, monospace; font-size: 12px; }
 .dpath { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dstat b { font-weight: 500; } .dstat .a { color: #9fe6b8; } .dstat .d { color: #ff9b7a; }
 .dmeta { padding: 4px 8px; color: var(--dim); font-size: 11px; }
@@ -500,3 +502,8 @@ header > *, .hright > * { pointer-events: auto; }
 .ftile.fshow { opacity: .55; justify-content: center; align-items: center; gap: 4px; }
 .icon.wave.rec { color: #ffb36b; filter: drop-shadow(0 0 6px rgba(255,140,60,.8)); animation: hfpulse 1.6s ease-in-out infinite; }
 @keyframes hfpulse { 50% { opacity: .6; } }
+
+/* legibility pass: heavier headings, crisper bold, mono a touch lighter */
+b, strong { font-weight: 650; color: #fff; }
+h1, h2, h3, h4 { font-weight: 650; letter-spacing: -.01em; }
+code, pre { font-weight: 450; }
