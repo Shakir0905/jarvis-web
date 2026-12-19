@@ -453,7 +453,7 @@ th { color: var(--dim); font-weight: 500; }
 #title .sub { color: var(--dim); font-weight: 500; margin: 0 9px; position: relative; }
 #title .sub:hover { color: var(--text); }
 #title .sub.on { color: var(--text); font-weight: 600; }
-#title .sub.unread { color: var(--text); }
+#title .sub.unread::after { content: ''; position: absolute; top: 0; right: -7px; width: 5px; height: 5px; border-radius: 50%; background: var(--ice); box-shadow: 0 0 6px var(--ice); }
 #title .sub .tneed { position: absolute; top: 0; right: -7px; width: 5px; height: 5px; border-radius: 50%; background: var(--alarm); box-shadow: 0 0 6px rgba(255, 106, 61, .7); }
 #title .sub .trun { position: absolute; top: 0; right: -7px; width: 5px; height: 5px; border-radius: 50%; background: var(--acc, var(--ice)); box-shadow: 0 0 7px 1px color-mix(in srgb, var(--acc, var(--ice)) 75%, transparent); animation: glow 1.6s ease-in-out infinite; }
 /* no top bar: names and controls float over the chat as small frosted pills */
