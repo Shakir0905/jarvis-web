@@ -12,8 +12,6 @@ export function ReplyPanel() {
   const [voice, setVoice] = useState('');
   const state = R.token ? S.sendStates[R.token] : '';
   useEffect(() => { if (state === 'sent') { const t = setTimeout(() => replyClose(), 900); return () => clearTimeout(t); } }, [state]);
-  if (!R.chat || !c) return null;
-  const more = incoming().filter(x => x.chat.id !== c.id).length;
   const go = (t = ask) => { const a = t.trim(); if (!a || R.busy) return; setAsk(''); replyDraft(a); };
   // voice: tap to record, tap again to stop; the recognized words go straight to Claude as the change request
   const mic = async () => {
@@ -32,6 +30,20 @@ export function ReplyPanel() {
     };
     rec.current = r; r.start(); setVoice('rec');
   };
+  // Space in the empty change line starts voice, Space while recording stops and sends (like the main input)
+  const micRef = useRef(mic); micRef.current = mic;
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
+      const t = e.target as HTMLElement;
+      if (!rec.current && !(t.matches?.('#reply .rpa input') && !(t as HTMLInputElement).value.trim())) return;
+      e.preventDefault(); e.stopImmediatePropagation(); micRef.current();
+    };
+    window.addEventListener('keydown', k, true);
+    return () => window.removeEventListener('keydown', k, true);
+  }, []);
+  if (!R.chat || !c) return null;
+  const more = incoming().filter(x => x.chat.id !== c.id).length;
   return (
     <aside id="reply">
       <div className="rph">

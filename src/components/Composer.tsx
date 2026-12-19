@@ -160,6 +160,7 @@ export function Composer() {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.code !== 'Space' || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
+      if (!recorder.current && ((e.target as HTMLElement).closest?.('#reply') || document.querySelector('#reply .rpv.rec'))) return;  // reply panel has its own
       if (!recorder.current) {
         // Space in an empty input starts recording
         const i = ref.current, t = e.target as HTMLElement;
