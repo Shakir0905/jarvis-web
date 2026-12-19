@@ -6,6 +6,7 @@ import { Composer } from './Composer';
 import { Food } from './Food';
 import { ProjectFiles } from './FilesPanel';
 import { ProjectTasks } from './TasksPanel';
+import { ProjectChats } from './ChatsPanel';
 import { FinanceBalance } from './Finance';
 import { JobsPipeline, JobsStatus } from './Jobs';
 import { Docs } from './Docs';
@@ -16,7 +17,7 @@ import { CardStrip, CardTiles, cardsOf } from './Cards';
 const talk = () => <><Chat /><Composer /></>;
 const SCREENS: Record<Screen, (view: string, mode: string) => React.ReactNode> = {
   // code projects: Chat | Files | Tasks
-  project: v => v === 'Files' ? <ProjectFiles /> : v === 'Tasks' ? <ProjectTasks /> : talk(),
+  project: v => v === 'Files' ? <ProjectFiles /> : v === 'Tasks' ? <ProjectTasks /> : v === 'Team' ? <ProjectChats /> : talk(),
   food: () => <><Food />{talk()}</>,
   finance: v => v === 'Balance' ? <FinanceBalance /> : <><CardStrip cards={cardsOf('finance')} />{talk()}</>,
   jobs: v => v === 'Pipeline' ? <JobsPipeline /> : <><JobsStatus />{talk()}</>,

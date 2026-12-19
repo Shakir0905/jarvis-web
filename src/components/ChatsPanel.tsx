@@ -1,0 +1,45 @@
+import { useState } from 'react';
+import { S, W, label, chatsPoll, type WorkChat } from '../store';
+import { ago } from '../code';
+
+// Team view of a project tab: latest messages of its work chats (the project's Telegram folder), newest first.
+const link = (c: WorkChat) => {
+  const top = c.msgs[c.msgs.length - 1]?.id || '';
+  if (!c.group) return `tg://user?id=${c.id}`;
+  const s = String(c.id);
+  return s.startsWith('-100') ? `tg://privatepost?channel=${s.slice(4)}&post=${top}` : '';
+};
+
+export function ProjectChats() {
+  const d = W.data[S.mode];
+  const [open, setOpen] = useState<Record<number, boolean>>({});
+  return (
+    <section id="tp" className="pview">
+      <div className="xh">
+        <span className="ph">{label(S.mode)} · work chats</span><span className="grow" />
+        <button className="mini" title="Reload" onClick={() => chatsPoll(true)}>{W.busy ? '…' : '↻'}</button>
+      </div>
+      <div className="tbody">
+        {!d && <div className="xnote">{W.error || 'Loading'}</div>}
+        {d && !d.chats.length && <div className="xnote">No messages in 14 days</div>}
+        {d?.chats.map(c => {
+          const all = !!open[c.id], msgs = all ? c.msgs : c.msgs.slice(-3), href = link(c);
+          return (
+            <div key={c.id} className={'titem wc' + (c.unread ? ' unread' : '')} onClick={() => setOpen({ ...open, [c.id]: !all })}>
+              <div className="trowh">
+                <b>{href ? <a href={href} onClick={e => e.stopPropagation()}>{c.name}</a> : c.name}{c.unread > 0 && <i className="wcn">{c.unread}</i>}</b>
+                <em>{ago(c.at) === "now" ? "now" : ago(c.at) + " ago"}</em>
+              </div>
+              {msgs.map(m => (
+                <div key={m.id} className={'wcm' + (m.who === 'me' ? ' me' : '')}>
+                  {c.group || m.who === 'me' ? <span className="wcw">{m.who === 'me' ? 'Me' : m.who}</span> : null}{m.text}
+                </div>
+              ))}
+            </div>
+          );
+        })}
+        {d && W.error && <div className="xnote">{W.error}</div>}
+      </div>
+    </section>
+  );
+}

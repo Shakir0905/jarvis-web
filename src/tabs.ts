@@ -12,7 +12,7 @@ export type TabDef = {
   label?: string;          // for tabs the bot does not list (Docs)
 };
 
-const project = (accent: string): TabDef => ({ screen: 'project', accent, views: ['Chat', 'Files', 'Tasks'], chat: true });
+const project = (accent: string): TabDef => ({ screen: 'project', accent, views: ['Chat', 'Team', 'Files', 'Tasks'], chat: true });
 
 export const TABS: Record<string, TabDef> = {
   // work projects only: Chat | Files (rooted at the project) | Tasks (jobs of this project only)

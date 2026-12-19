@@ -394,6 +394,7 @@ export function refresh() {
   if (tabDef(S.mode).chat) relay?.send('switch', { mode: S.mode, layoutSchema: 1 });
   const v = viewOf();
   if (v === 'Tasks') tasksPoll();
+  if (v === 'Team') chatsPoll(true);
   if (v === 'Files') xLoad(X.tab, true);
   if (v === 'Pipeline') jobsLoad(true);
   if (v === 'Balance') budgetLoad(true);
@@ -410,6 +411,7 @@ function openView(v: string, quiet = false) {
   if (!relay && quiet) return;
   if (v === 'Files') xLoad(X.tab);
   else if (v === 'Tasks') tasksTick();
+  else if (v === 'Team') chatsTick();
   else if (v === 'Pipeline') jobsLoad();
   else if (v === 'Balance') budgetLoad();
   else if (v === 'Docs') docsLoad();
@@ -578,6 +580,25 @@ export async function xOpen(kind: XView['kind'], args: { title: string; path?: s
     if (X.view?.title === args.title) X.view = { kind, title: args.title, error: (e as Error).message };
   }
   emit();
+}
+
+// ---------- work chats of a project tab (Telegram folder, collected on the server every 2 min) ----------
+export type WorkMsg = { id: number; who: string; text: string; at: number };
+export type WorkChat = { id: number; name: string; group: boolean; unread: number; at: number; msgs: WorkMsg[] };
+export const W = { data: LS.get<Record<string, { at: number; chats: WorkChat[] }>>('chats.by', {}), error: '', busy: false, timer: 0, at: {} as Record<string, number> };
+export async function chatsPoll(force = false) {
+  const mode = S.mode;
+  if (W.busy || !relay || (!force && Date.now() - (W.at[mode] || 0) < 55e3)) return;
+  W.busy = true; W.at[mode] = Date.now();
+  try { W.data[mode] = await wfRequest('wf_chats', { mode }, 40e3); LS.set('chats.by', W.data); W.error = ''; }
+  catch (e) { W.error = (e as Error).message; }
+  W.busy = false; emit();
+}
+export function chatsTick() {
+  clearTimeout(W.timer);
+  if (viewOf() !== 'Team' || document.hidden) return;
+  chatsPoll();
+  W.timer = window.setTimeout(chatsTick, 60e3);
 }
 
 // ---------- background work of the current tab (Tasks list, sidebar ▷, header spinner) ----------

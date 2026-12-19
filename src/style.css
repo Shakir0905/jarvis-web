@@ -460,3 +460,12 @@ header > *, .hright > * { pointer-events: auto; }
 .hright > button.icon { display: none; }
 /* text runs to the top edge and only fades out behind the tab names and Effort */
 #chat { padding-top: 8px; -webkit-mask: linear-gradient(transparent 28px, #000 40px), linear-gradient(to right, #000 calc(50% - var(--tw) - 16px), transparent calc(50% - var(--tw)), transparent calc(50% + var(--tw)), #000 calc(50% + var(--tw) + 16px), #000 calc(100% - var(--hw) - 34px), transparent calc(100% - var(--hw) - 18px)) top / 100% 40px no-repeat; mask: linear-gradient(transparent 28px, #000 40px), linear-gradient(to right, #000 calc(50% - var(--tw) - 16px), transparent calc(50% - var(--tw)), transparent calc(50% + var(--tw)), #000 calc(50% + var(--tw) + 16px), #000 calc(100% - var(--hw) - 34px), transparent calc(100% - var(--hw) - 18px)) top / 100% 40px no-repeat; }
+/* Team view: work chats of a project */
+.titem.wc { cursor: pointer; }
+.titem.wc.unread { box-shadow: inset 2px 0 0 var(--acc); }
+.titem.wc b a { color: inherit; text-decoration: none; }
+.titem.wc b a:hover { color: var(--acc); }
+.wcn { font-style: normal; font-size: 10.5px; color: var(--acc); margin-left: 6px; }
+.wcm { font-size: 12px; color: var(--dim); margin-top: 3px; overflow-wrap: anywhere; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.wcm.me { opacity: .75; }
+.wcw { color: var(--fg, #dbe8f2); margin-right: 6px; font-weight: 500; }
