@@ -1,3 +1,4 @@
+import { Icon } from './Icon';
 import { useEffect, useState } from 'react';
 import { R, S, label, replyChat, replyClose, replyDraft, replySend, incoming } from '../store';
 import { ago } from '../code';
@@ -31,8 +32,8 @@ export function ReplyPanel() {
       <div className="rpa">
         <input value={ask} placeholder={R.busy ? 'Drafting…' : 'Change it…'} onChange={e => setAsk(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); go(); } }} />
-        <button className="rps" disabled={!R.token || R.busy || state === 'sending' || state === 'sent'} onClick={replySend}>
-          {state === 'sent' ? '✓ Sent' : state === 'sending' ? '…' : state === 'failed' ? '↻ Send' : 'Send'}</button>
+        <button className="rps" disabled={!R.token || R.busy || state === 'sending' || state === 'sent'} onClick={replySend} title="Send">
+          {state === 'sent' ? '✓' : state === 'sending' ? '…' : state === 'failed' ? '↻' : <Icon n="send" s={18} />}</button>
       </div>
     </aside>
   );

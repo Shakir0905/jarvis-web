@@ -489,5 +489,5 @@ header > *, .hright > * { pointer-events: auto; }
 .rpa { display: flex; gap: 6px; }
 .rpa input { flex: 1; min-width: 0; background: var(--panel); border: 1px solid transparent; border-radius: 9px; color: inherit; font: inherit; font-size: 12.5px; padding: 6px 9px; }
 .rpa input:focus, .rpd:focus { outline: none; border-color: rgba(143, 216, 255, .4); }
-.rps { border-radius: 9px; padding: 0 14px; background: rgba(94, 196, 255, .18); color: var(--ice); border: 1px solid rgba(143, 216, 255, .35); }
+.rps { border-radius: 9px; padding: 0; width: 38px; display: grid; place-items: center; background: rgba(94, 196, 255, .18); color: var(--ice); border: 1px solid rgba(143, 216, 255, .35); }
 .rps:disabled { opacity: .5; }
