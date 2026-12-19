@@ -3,6 +3,16 @@ import { useEffect, useRef, useState } from 'react';
 import { R, S, transcribe, label, replyChat, replyClose, replyDraft, replySend, replyToggle, replyOpen, incoming } from '../store';
 import { ago } from '../code';
 
+const STT = location.origin === 'http://localhost:8787' ? 'http://localhost:8766/v1/audio/transcriptions' : '';
+const direct = async (blob: Blob, ext: string, live: boolean) => {
+  const f = new FormData();
+  f.append('file', blob, 'a.' + ext); f.append('model', 'whisper-1'); if (live) f.append('profile', 'jarvis-live');
+  const r = await fetch(STT, { method: 'POST', body: f });
+  if (!r.ok) throw new Error('stt ' + r.status);
+  const t = String((await r.json()).text || '').trim();
+  return /субтитр|продолжение следует|dimatorzok/i.test(t) ? '' : t;
+};
+
 // Right panel: an incoming work-chat message with a ready reply. Send = tap; the line below asks Claude to rework it.
 export function ReplyPanel() {
   const c = replyChat();
@@ -19,16 +29,29 @@ export function ReplyPanel() {
     let stream: MediaStream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return; }
     const r = new MediaRecorder(stream), parts: Blob[] = [];
-    r.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
+    const ext = /ogg/.test(r.mimeType) ? 'ogg' : /mp4/.test(r.mimeType) ? 'm4a' : 'webm';
+    let busy = false, ok = !!STT, done = false;
+    setAsk('');
+    // words show up in the line live while speaking (local whisper), the final text goes to Claude on stop
+    r.ondataavailable = e => {
+      if (e.data.size) parts.push(e.data);
+      if (!ok || busy || done || r.state !== 'recording') return;
+      busy = true;
+      direct(new Blob(parts, { type: r.mimeType }), ext, true).then(t => { if (!done) setAsk(t); }).catch(() => { ok = false; }).finally(() => { busy = false; });
+    };
     r.onstop = async () => {
+      done = true;
       stream.getTracks().forEach(t => t.stop()); rec.current = null;
       if (!parts.length) { setVoice(''); return; }
       setVoice('busy');
-      const ext = /ogg/.test(r.mimeType) ? 'ogg' : /mp4/.test(r.mimeType) ? 'm4a' : 'webm';
-      try { go(await transcribe(new Uint8Array(await new Blob(parts, { type: r.mimeType }).arrayBuffer()), ext)); } catch {}
-      setVoice('');
+      const blob = new Blob(parts, { type: r.mimeType });
+      let t = '';
+      if (STT) try { t = await direct(blob, ext, false); } catch {}
+      if (!t) try { t = await transcribe(new Uint8Array(await blob.arrayBuffer()), ext); } catch {}
+      setAsk(t); setVoice('');
+      if (t.trim()) go(t);
     };
-    rec.current = r; r.start(); setVoice('rec');
+    rec.current = r; r.start(STT ? 1000 : undefined); setVoice('rec');
   };
   // Space in the empty change line starts voice, Space while recording stops and sends (like the main input)
   const micRef = useRef(mic); micRef.current = mic;
