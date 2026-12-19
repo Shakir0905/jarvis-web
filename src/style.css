@@ -207,7 +207,8 @@ th { color: var(--dim); font-weight: 500; }
 .patt button { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 50%; font-size: 10px; line-height: 18px;
   padding: 0; text-align: center; background: rgba(10, 18, 28, .96); color: var(--dim); border: 1px solid var(--line); }
 .patt button:hover { color: var(--alarm); }
-.mphoto { display: block; max-width: 220px; max-height: 220px; border-radius: 10px; margin: 2px 0 6px; }
+.mphoto { display: block; max-width: 220px; max-height: 220px; border-radius: 10px; margin: 2px 0 6px; cursor: pointer; user-select: none; -webkit-touch-callout: none; }
+.mphoto.big { max-width: min(100%, 720px); max-height: 70vh; }
 
 /* project views: Files, Tasks (fill the tab under its header) */
 .icon.on { color: var(--ice); background: var(--panel); }

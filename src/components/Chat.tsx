@@ -125,7 +125,7 @@ function Mine({ it, w, fresh }: { it: Item; w: boolean; fresh: boolean }) {
   }, [stage, it.text]);
   return (
     <div className="msg mine">
-      <div className={'bubble' + (stage ? ' lay-' + stage : '')}>{it.photo && <img className="mphoto" src={it.photo} alt="" />}<p dangerouslySetInnerHTML={{ __html: inline(stage === 'out' ? it.text : text).replace(/\n/g, '<br>') }} /></div>
+      <div className={'bubble' + (stage ? ' lay-' + stage : '')}>{it.photo && <img className="mphoto" src={it.photo} alt="" title="Click: reply · hold: open" {...photoTap(it.text)} />}<p dangerouslySetInnerHTML={{ __html: inline(stage === 'out' ? it.text : text).replace(/\n/g, '<br>') }} /></div>
       {w && (
         <div className="meta">
           {w && <button className="mini stop" title="Stop" onClick={() => stopRequest(it.id)}><Icon n="stop" s={14} /></button>}
@@ -159,4 +159,19 @@ function ReplyCard({ token, dest, text }: { token: string; dest: string; text: s
       </div>
     </div>
   );
+}
+
+// a photo in the chat: click quotes it to fix something, holding it opens it big (hold again to fold)
+function photoTap(text: string) {
+  let t = 0, held = false;
+  return {
+    onPointerDown: (e: React.PointerEvent<HTMLImageElement>) => { const img = e.currentTarget; held = false; t = window.setTimeout(() => { held = true; img.classList.toggle('big'); }, 450); },
+    onPointerUp: () => clearTimeout(t),
+    onPointerLeave: () => clearTimeout(t),
+    onClick: (e: React.MouseEvent) => {
+      e.stopPropagation();
+      if (held) return;
+      S.quotes[S.mode] = text.startsWith('Photo') ? text : 'Photo · ' + text; emit(); document.getElementById('input')?.focus();
+    },
+  };
 }
