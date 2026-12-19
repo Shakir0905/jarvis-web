@@ -141,9 +141,40 @@ export function Composer() {
     lay.current.hold = true;   // spoken text is never layout-converted
     grow(); save();
   };
+  // live recognition like on the iPhone: the browser's own speech engine types words as they are spoken;
+  // if it is missing or fails before any word, the whisper path below takes over (and stays for this session)
+  const sr = useRef<any>(null);
+  const live = () => {
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR || sessionStorage.getItem('sr.off')) return false;
+    const r = new SR(), i = ref.current!, m = S.mode;
+    r.lang = 'ru-RU'; r.continuous = true; r.interimResults = true;
+    const a = i.selectionStart, before = i.value.slice(0, a), after = i.value.slice(i.selectionEnd);
+    const lead = before && !/\s$/.test(before) ? ' ' : '';
+    let got = false, fellBack = false;
+    r.onresult = (e: any) => {
+      got = true;
+      let t = '';
+      for (let k = 0; k < e.results.length; k++) t += e.results[k][0].transcript;
+      t = t.replace(/\s+/g, ' ').trim();
+      if (S.mode !== m || !t) return;
+      i.value = before + lead + t + after;
+      const c = (before + lead + t).length; i.setSelectionRange(c, c);
+      lay.current.hold = true; grow();
+    };
+    r.onerror = (e: any) => {
+      if (!got && e.error !== 'no-speech' && e.error !== 'aborted') { sessionStorage.setItem('sr.off', e.error); fellBack = true; }
+    };
+    r.onend = () => { sr.current = null; setRec(''); save(); if (fellBack) mic(); };
+    try { r.start(); } catch { return false; }
+    sr.current = r; setRec('rec');
+    return true;
+  };
   const mic = async () => {
     if (rec === 'busy') return;
+    if (sr.current) { sr.current.stop(); return; }
     if (recorder.current) { recorder.current.stop(); return; }
+    if (live()) return;
     let stream: MediaStream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return; }
     const r = new MediaRecorder(stream, MIME ? { mimeType: MIME } : undefined);
