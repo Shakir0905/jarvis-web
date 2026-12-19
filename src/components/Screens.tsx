@@ -10,7 +10,6 @@ import { ProjectChats } from './ChatsPanel';
 import { FinanceBalance } from './Finance';
 import { JobsPipeline, JobsStatus } from './Jobs';
 import { Docs } from './Docs';
-import { CardStrip, CardTiles, cardsOf } from './Cards';
 
 // Screen kind (tabs.ts registry) -> what the tab shows in its current view.
 // a function, not a hoisted element: a reused element is skipped by React and the chat would never re-render
@@ -19,10 +18,10 @@ const SCREENS: Record<Screen, (view: string, mode: string) => React.ReactNode> =
   // code projects: Chat | Files | Tasks
   project: v => v === 'Files' ? <ProjectFiles /> : v === 'Tasks' ? <ProjectTasks /> : v === 'Team' ? <ProjectChats /> : talk(),
   food: v => v === 'Chat' ? talk() : <Food />,  // Food | Chat, like Finance's Balance | Chat
-  finance: v => v === 'Balance' ? <FinanceBalance /> : <><CardStrip cards={cardsOf('finance')} />{talk()}</>,
+  finance: v => v === 'Balance' ? <FinanceBalance /> : talk(),
   jobs: v => v === 'Pipeline' ? <JobsPipeline /> : <><JobsStatus />{talk()}</>,
-  // a tab with only its cards as data (Flat): tiles above the chat; give it its own kind once it has a data source
-  cards: (_, m) => <><div className="ctop"><CardTiles cards={cardsOf(m)} mode={m} /></div>{talk()}</>,
+  // card panel above the chat removed at the user's request: card-only tabs are plain chat
+  cards: talk,
   docs: () => <Docs />,
   chat: talk,
 };
