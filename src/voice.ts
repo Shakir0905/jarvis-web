@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { transcribe } from './store';
+import { emit, sendText, transcribe, S } from './store';
 
 // One voice input for every text field (main composer, reply panel), same behaviour everywhere:
 // tap the mic to record, tap again to stop: the text lands in the field for review.
@@ -88,4 +88,59 @@ export function useVoice(ref: { current: Field | null }, hooks: VoiceHooks, prim
     return () => { voices.delete(v); rec.current?.stop(); };
   }, []);
   return { state, toggle };
+}
+
+
+// Hands-free: the mic stays on, every phrase (speech, then 0.8 s of silence) is recognized and sent to the current
+// session by itself, so features can be dictated one after another. Replies stay text. Tap the wave again to stop.
+export const HF = { on: false, heard: '' };
+let hfStop: (() => void) | null = null;
+export async function handsFree(on = !HF.on) {
+  if (!on) { hfStop?.(); return; }
+  if (HF.on) return;
+  let stream: MediaStream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch { return; }
+  const ctx = new AudioContext(), an = ctx.createAnalyser();
+  an.fftSize = 1024; ctx.createMediaStreamSource(stream).connect(an);
+  const buf = new Float32Array(an.fftSize);
+  let r: MediaRecorder | null = null, parts: Blob[] = [], speech = false, quiet = 0, segStart = 0, floor = 0.005, alive = true;
+  const begin = () => {
+    parts = []; speech = false; quiet = 0; segStart = performance.now();
+    r = new MediaRecorder(stream, MIME ? { mimeType: MIME } : undefined);
+    r.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
+    r.start();
+  };
+  const cut = (keep: boolean) => {
+    const rr = r!, ext = extOf(rr.mimeType), mode = S.mode;
+    rr.onstop = async () => {
+      if (!keep || !parts.length) return;
+      const blob = new Blob(parts, { type: rr.mimeType });
+      let t = '';
+      if (STT) try { t = await direct(blob, ext, false); } catch {}
+      if (!t) try { t = (await transcribe(new Uint8Array(await blob.arrayBuffer()), ext)).trim(); } catch {}
+      if (t.length > 1) { HF.heard = t; emit(); sendText(t, mode); }
+    };
+    rr.stop();
+    if (alive) begin();
+  };
+  const tick = window.setInterval(() => {
+    an.getFloatTimeDomainData(buf);
+    let e = 0; for (const x of buf) e += x * x;
+    const rms = Math.sqrt(e / buf.length);
+    if (!speech) floor = floor * 0.95 + Math.min(rms, 0.05) * 0.05;  // adaptive noise floor
+    const loud = rms > Math.max(0.012, floor * 3);
+    const now = performance.now();
+    if (loud) { speech = true; quiet = 0; }
+    else if (speech) { quiet += 50; if (quiet >= 800) cut(true); }
+    if (speech && now - segStart > 60e3) cut(true);         // one phrase at most a minute
+    else if (!speech && now - segStart > 8e3) cut(false);   // drop long silence, keep the buffer small
+  }, 50);
+  begin();
+  HF.on = true; HF.heard = ''; emit();
+  hfStop = () => {
+    alive = false; clearInterval(tick);
+    if (r && r.state !== 'inactive') cut(speech);
+    stream.getTracks().forEach(t => t.stop()); ctx.close();
+    HF.on = false; hfStop = null; emit();
+  };
 }

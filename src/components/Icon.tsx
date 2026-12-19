@@ -32,6 +32,7 @@ const P: Record<string, string> = {
   reload: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',
   send: 'M4 12h14M13 6l6 6-6 6',
   dot: 'M12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2',
+  wave: 'M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4',
   mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3M5 11a7 7 0 0 0 14 0M12 18v3',
 };
 const SF: [RegExp, string][] = [

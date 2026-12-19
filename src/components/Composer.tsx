@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { S, fixText, label, sendPhoto, sendText } from '../store';
-import { useVoice } from '../voice';
+import { useVoice, HF, handsFree } from '../voice';
 import { LS } from '../ls';
 import { inputRef } from '../focus';
 import { fix } from '../layout';
@@ -199,6 +199,9 @@ export function Composer() {
           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); }
           else if (e.key === 'Tab' && !e.ctrlKey && !ref.current!.value && sug) { e.preventDefault(); ref.current!.value = sug; grow(); }
         }} />
+      <button className={'icon wave' + (HF.on ? ' rec' : '')} title={HF.on ? 'Hands-free on: just talk · tap to stop' : 'Hands-free: talk, each phrase is sent'} onClick={() => handsFree()}>
+        <Icon n="wave" s={16} />
+      </button>
       <button className={'icon mic' + (rec ? ' ' + rec : '')} title={rec === 'rec' ? 'Stop' : rec === 'busy' ? 'Recognizing' : 'Voice input'} onClick={mic}>
         <Icon n="mic" s={16} />
       </button>
