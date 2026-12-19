@@ -91,7 +91,7 @@ export function App() {
         <Header />
         <TabScreen />
       </main>
-      {update && <button id="update" title="New version · Ctrl+R" onClick={() => location.reload()}>↻ Update</button>}
+      {update && <button id="update" title="New version" onClick={() => location.reload()}>↻ Update</button>}
     </section>
   );
 }
