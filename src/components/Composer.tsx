@@ -156,9 +156,16 @@ export function Composer() {
   // Space while recording: stop and send the recognized text right away
   const sendAfter = useRef(false);
   const sendRef = useRef<() => void>(() => {});
+  const micRef = useRef<() => void>(() => {});
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (e.code !== 'Space' || !recorder.current || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.code !== 'Space' || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
+      if (!recorder.current) {
+        // Space in an empty input starts recording
+        const i = ref.current, t = e.target as HTMLElement;
+        if (!i || i.value.trim() || (t !== i && t.closest?.('input,textarea,select,button'))) return;
+        e.preventDefault(); e.stopPropagation(); micRef.current(); return;
+      }
       e.preventDefault(); e.stopPropagation();
       sendAfter.current = true; recorder.current.stop();
     };
@@ -208,6 +215,7 @@ export function Composer() {
   };
   useEffect(() => () => recorder.current?.stop(), []);
   sendRef.current = () => send();
+  micRef.current = () => { mic(); };
   const send = () => {
     const i = ref.current!, hold = lay.current.hold, v = hold ? i.value : fix(i.value);   // an undone fix is sent as typed
     if (!v.trim() && !att) return;
