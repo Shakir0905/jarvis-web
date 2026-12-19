@@ -128,7 +128,7 @@ function Mine({ it, w, fresh }: { it: Item; w: boolean; fresh: boolean }) {
       <div className={'bubble' + (stage ? ' lay-' + stage : '')}>{it.photo && <img className="mphoto" src={it.photo} alt="" />}<p dangerouslySetInnerHTML={{ __html: inline(stage === 'out' ? it.text : text).replace(/\n/g, '<br>') }} /></div>
       {w && (
         <div className="meta">
-          {w && <button className="mini stop" title="Stop" onClick={() => stopRequest(it.id)}>Stop</button>}
+          {w && <button className="mini stop" title="Stop" onClick={() => stopRequest(it.id)}><Icon n="stop" s={14} /></button>}
         </div>
       )}
     </div>
