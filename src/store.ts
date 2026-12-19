@@ -506,10 +506,9 @@ export function startFryer(program: string) {
 
 // ---------- wf_* requests (files, diffs, tasks) ----------
 const wfPending = new Map<string, { resolve: (v: any) => void; reject: (e: Error) => void; t: number }>();
-export function wfRequest(type: string, fields: Ev = {}, timeout = 45e3): Promise<any> {
+export function wfRequest(type: string, fields: Ev = {}, timeout = 45e3, id = crypto.randomUUID().toUpperCase()): Promise<any> {
   if (!relay) return Promise.reject(new Error('Offline'));
   const r = relay;
-  const id = crypto.randomUUID().toUpperCase();
   return new Promise((resolve, reject) => {
     const t = window.setTimeout(() => { wfPending.delete(id); reject(new Error('No answer, try again')); }, timeout);
     wfPending.set(id, { resolve, reject, t });
@@ -890,10 +889,14 @@ export function localUrl(path: string): Promise<string> {
       if (localBusy >= 3) await new Promise<void>(r => localQ.push(r));
       localBusy++;
       try {
-        const d = await wfRequest('wf_local', { path }, 90e3);
-        const bin = atob(d.b64), u8 = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-        return URL.createObjectURL(new Blob([u8], { type: d.type }));
+        const id = crypto.randomUUID().toUpperCase();
+        const d = await wfRequest('wf_local', { path }, 90e3, id);
+        if (!/^https:\/\//.test(d.url || '')) throw new Error('Bad attachment');
+        const r = await fetch(d.url, { cache: 'no-store' });
+        if (!r.ok) throw new Error('Download failed');
+        const box = await Box.make(S.pairing!.key);
+        const u8 = await box.decrypt(new Uint8Array(await r.arrayBuffer()), new TextEncoder().encode('local:' + id));
+        return URL.createObjectURL(new Blob([u8 as BlobPart], { type: d.type }));
       } finally { localBusy--; localQ.shift()?.(); }
     })();
     u.catch(() => localUrls.delete(path));
