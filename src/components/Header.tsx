@@ -21,8 +21,8 @@ export function Header() {
     <header>
       <div id="title">{(tabGroups().find(g => g.includes(S.mode)) || [S.mode]).map(m => m === S.mode
         ? <span key={m} className="sub on">{label(m)}</span>
-        : <button key={m} className={'sub' + (S.unread[m] ? ' unread' : '')} title="Ctrl+Tab" onClick={() => switchTo(m)}>{label(m)}
-            {T.counts[m]?.attention ? <i className="tneed" /> : null}</button>)}</div>
+        : <button key={m} className={'sub' + (S.unread[m] ? ' unread' : '')} style={{ '--acc': tabDef(m).accent } as React.CSSProperties} title="Ctrl+Tab" onClick={() => switchTo(m)}>{label(m)}
+            {T.counts[m]?.attention ? <i className="tneed" title="Needs you" /> : T.counts[m]?.running || Object.values(S.waiting).some(w => w.mode === m) ? <i className="trun" title="Working" /> : null}</button>)}</div>
       {def.views.length > 1 && <ViewSwitch views={def.views} />}
       <div className="hright">
         <button className="icon" title="Refresh" onClick={refresh}><Icon n="reload" s={14} /></button>
