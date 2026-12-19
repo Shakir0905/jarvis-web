@@ -588,9 +588,9 @@ pre, .bubble pre { background: #15181b !important; border: 0 !important; }
 .s-food > #food:only-child { flex: 1; max-height: none; }
 .olist.old button { opacity: .5; }
 
-/* reading: Golos Text (screen-first, made for Cyrillic) for everything you read and write in chat; Inter stays for the UI chrome */
+/* reading: Manrope (modern, clean, full Cyrillic) for everything you read and write in chat; Inter stays for the UI chrome */
 .msg .bubble, #composer textarea, .olist button, .rcard .redit {
-  font-family: "Golos Text Variable", "Inter Variable", system-ui, sans-serif;
+  font-family: "Manrope Variable", "Inter Variable", system-ui, sans-serif;
   font-feature-settings: 'kern', 'liga', 'calt'; font-optical-sizing: auto;
   letter-spacing: 0; word-spacing: .02em; hyphens: auto; text-wrap: pretty;
 }
