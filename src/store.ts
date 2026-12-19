@@ -113,6 +113,7 @@ function onEvent(e: Ev) {
     case 'transcript': { const p = wfPending.get(re); if (p) { wfPending.delete(re); clearTimeout(p.t); p.resolve(String(e.text || '')); } return; }
     case 'fixed': { const p = wfPending.get(re); if (p) { wfPending.delete(re); clearTimeout(p.t); p.resolve(String(e.text ?? '')); } return; }
     case 'wf_data': wfData(e); return;
+    case 'work_chats': chatsAll(); return;
     case 'jobs_data': jobsData(e); return;
     case 'ack': case 'live': case 'progress': markAcked(re); break;
     case 'stopped': clearWaiting(re); break;
