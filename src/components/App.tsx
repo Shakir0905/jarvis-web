@@ -1,6 +1,6 @@
 import { ReplyPanel } from './ReplyPanel';
 import { useEffect, useState } from 'react';
-import { S, cycleSub, cycleTab, jumpGroup, emit, escape, setView, settleTab, switchTo, tabList, useStore, viewOf } from '../store';
+import { S, cycleTab, jumpGroup, emit, escape, setView, settleTab, switchTo, tabList, useStore, viewOf } from '../store';
 import { tabDef } from '../tabs';
 import { focusInput } from '../focus';
 import { Pair } from './Pair';
@@ -19,7 +19,7 @@ function onKey(e: KeyboardEvent) {
   const byLetter = e.altKey && !e.ctrlKey && letter ? views.find(v => v[0] === letter) : undefined;
   let done = true;
   if (e.ctrlKey && !e.altKey && !e.shiftKey && e.code === 'KeyB') toggleSide();
-  else if (e.ctrlKey && !e.altKey && e.key === 'Tab') cycleSub(e.shiftKey ? -1 : 1);
+  else if (e.ctrlKey && !e.altKey && e.key === 'Tab') cycleTab(e.shiftKey ? -1 : 1);  // all tabs in sidebar order, not only the current group
   else if (e.ctrlKey && !e.altKey && !e.shiftKey && digit) jumpGroup(+digit[1] - 1);
   else if (e.ctrlKey && !e.altKey && !e.shiftKey && (e.key === 'PageDown' || e.key === 'PageUp')) cycleTab(e.key === 'PageDown' ? 1 : -1);
   else if (e.altKey && !e.ctrlKey && digit) { const m = tabList()[+digit[1] - 1]; if (m) switchTo(m); }
