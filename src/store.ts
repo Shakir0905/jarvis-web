@@ -269,7 +269,9 @@ function mergeHistory(m: string, arr: Ev[]) {
   const all = new Set(hist.map(key));
   let j = local.length - 1;
   while (j >= 0 && !all.has(key(local[j]))) j--;
-  const tail = hist.length ? local.slice(j + 1).filter(i => !pending.includes(i) && !head.includes(i)) : [];
+  // a reply still being written grows in the transcript: its earlier partial copies are superseded
+  const covered = (i: Item) => hist.some(h => h.mine === i.mine && norm(h.text).includes(norm(i.text)));
+  const tail = hist.length ? local.slice(j + 1).filter(i => !pending.includes(i) && !head.includes(i) && !covered(i)) : [];
   chats[m] = [...head, ...hist, ...tail, ...pending];
   saveChat(m);
 }
