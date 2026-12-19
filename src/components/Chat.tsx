@@ -97,6 +97,7 @@ function Msg({ it, last, fresh }: { it: Item; last: boolean; fresh: boolean }) {
           <div className={'olist' + (last ? '' : ' old')}>{opts.map(o => <button key={o.title} onClick={() => sendText(o.reply)}>{o.title.replace(/^\s*\d+[.)]\s+/, '')}</button>)}</div>
         )}
       </div>
+      <button className="rq" title="Reply" onClick={() => { S.quotes[S.mode] = it.text; emit(); document.getElementById('input')?.focus(); }}>Reply</button>
     </div>
   );
 }

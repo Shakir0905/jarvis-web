@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { S, fixText, label, sendPhoto, sendText } from '../store';
+import { S, emit, fixText, label, quoteLine, sendPhoto, sendText } from '../store';
 import { useVoice, HF, handsFree } from '../voice';
 import { LS } from '../ls';
 import { inputRef } from '../focus';
@@ -178,6 +178,10 @@ export function Composer() {
   const sug = S.suggestions[S.mode];
   return (
     <div id="composer">
+      {S.quotes[S.mode] && (
+        <div className="pquote"><span>{quoteLine(S.quotes[S.mode])}</span>
+          <button title="Cancel reply" onClick={() => { delete S.quotes[S.mode]; emit(); }}><Icon n="x" s={14} /></button></div>
+      )}
       {att && (
         <div className="patt">
           <img src={att.thumb} alt="" />

@@ -30,6 +30,7 @@ export const S = {
   unread: LS.get<Record<string, boolean>>('unread', {}),
   drafts: {} as Record<string, { mode: string; text: string; revision: number; at: number }>,
   suggestions: {} as Record<string, string>,
+  quotes: {} as Record<string, string>,   // per tab: the message the next send replies to
   sendStates: {} as Record<string, string>,
   edits: {} as Record<string, string>,
   effortPending: null as object | null,
@@ -282,9 +283,17 @@ function hashStr(s: string) {
 }
 
 // ---------- actions ----------
+// the replied-to message as a short markdown quote
+export const quoteLine = (t: string) => {
+  const f = t.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('```')).join(' ');
+  return f.length > 280 ? f.slice(0, 280) + '…' : f;
+};
+
 export async function sendText(text: string, m = S.mode) {
   text = text.trim();
   if (!text || !relay) return;
+  const q = S.quotes[m];
+  if (q) { text = '> ' + quoteLine(q) + '\n\n' + text; delete S.quotes[m]; }
   const id = crypto.randomUUID().toUpperCase();
   chat(m).push({ id, mine: true, text, status: 'sending' });
   S.waiting[id] = { mode: m, at: Date.now(), acked: false, tries: 1, text };
