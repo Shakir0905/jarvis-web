@@ -74,6 +74,8 @@ function noList(t: string) {
   return j && j < ls.length ? ls.slice(0, j).join('\n') : t;
 }
 
+const optKind = (t: string) => /^(да|yes|ok|ок|отлично|работает|нравится|go)\b/i.test(t) ? 'yes' : /^(нет|no|отмена|cancel|stop|не )/i.test(t) ? 'no' : '';
+
 function Msg({ it, last, fresh }: { it: Item; last: boolean; fresh: boolean }) {
   const w = it.mine && S.waiting[it.id];
   if (it.mine) return <Mine it={it} w={!!w} fresh={fresh} />;
@@ -82,7 +84,7 @@ function Msg({ it, last, fresh }: { it: Item; last: boolean; fresh: boolean }) {
       <div className="bubble">
         <Blocks blocks={mdCached(it.options?.length ? noList(it.text) : it.text)} />
         {last && !!it.options?.length && (
-          <div className="opts">{it.options.map(o => <button key={o.title} className="chip" onClick={() => sendText(o.reply)}>{o.title}</button>)}</div>
+          <div className="opts">{it.options.map(o => { const k = optKind(o.title); return <button key={o.title} className={'chip ' + k} onClick={() => sendText(o.reply)}><span className="oi">{k === 'yes' ? '✓' : k === 'no' ? '✗' : '▷'}</span>{o.title}</button>; })}</div>
         )}
       </div>
     </div>

@@ -507,3 +507,26 @@ header > *, .hright > * { pointer-events: auto; }
 b, strong { font-weight: 650; color: #fff; }
 h1, h2, h3, h4 { font-weight: 650; letter-spacing: -.01em; }
 code, pre { font-weight: 450; }
+
+/* polish pass: clearer icons, real-looking buttons, option chips as glowing pills */
+.tab svg { opacity: .72; stroke-width: 1.7; }
+.tab:hover svg { opacity: 1; }
+.tab.on svg { filter: drop-shadow(0 0 7px rgba(94, 196, 255, .75)); }
+.icon { color: #bfd1e0; transition: color .15s, background .15s, box-shadow .15s; }
+.icon:hover { color: var(--ice); background: var(--panel2); box-shadow: 0 0 10px rgba(94, 196, 255, .15); }
+.icon svg { stroke-width: 1.8; }
+.chip { font-size: 13px; font-weight: 500; padding: 5px 12px; border: 1px solid var(--line); transition: all .15s; }
+.chip:hover { border-color: rgba(143, 216, 255, .4); box-shadow: 0 0 12px rgba(94, 196, 255, .18); }
+.opts { gap: 8px; margin-top: 12px; }
+.opts .chip { display: inline-flex; align-items: center; gap: 7px; padding: 8px 16px; border-radius: 20px; font-size: 14px;
+  background: linear-gradient(180deg, rgba(150, 215, 255, .13), rgba(150, 215, 255, .05));
+  border-color: rgba(143, 216, 255, .28); color: #eaf6ff; }
+.opts .chip:hover { background: linear-gradient(180deg, rgba(150, 215, 255, .24), rgba(150, 215, 255, .1)); color: #fff;
+  box-shadow: 0 0 16px rgba(94, 196, 255, .3); transform: translateY(-1px); }
+.opts .chip:active { transform: translateY(0); }
+.opts .chip .oi { font-size: 12px; color: var(--ice); opacity: .9; }
+.opts .chip.yes .oi { color: #7ff0b8; }
+.opts .chip.no .oi { color: #ff9b7a; }
+.opts .chip:first-child { border-color: rgba(143, 216, 255, .5); box-shadow: 0 0 10px rgba(94, 196, 255, .14); }
+.primary { font-weight: 600; border: 1px solid rgba(143, 216, 255, .35); box-shadow: 0 0 12px rgba(94, 196, 255, .15); }
+#composer { border-color: rgba(160, 215, 255, .22); }
