@@ -11,13 +11,45 @@ export class Relay {
   fallbackBase: string;
   ctrl = new AbortController();
   pausedUntil = 0;
+  ws: WebSocket | null = null;
+  wsUrl = LS.get<string>('directURL', '');
+  seen = new Set<string>();
   constructor(public pairing: Pairing, public box: Box, public onEvent: (e: Ev) => void, public onOnline: (on: boolean) => void) {
     this.base = pairing.server.replace(/\/+$/, '') + '/' + pairing.topic;
     const host = new URL(pairing.server).host;
     this.fallbackBase = `https://${host === 'ntfy.sh' ? 'ntfy.envs.net' : 'ntfy.sh'}/${pairing.topic}`;
   }
-  start() { this.listen(this.base, false); this.listen(this.fallbackBase, true); }
-  stop() { this.ctrl.abort(); }
+  start() { this.listen(this.base, false); this.listen(this.fallbackBase, true); this.direct(); }
+  stop() { this.ctrl.abort(); this.ws?.close(); }
+
+  // same sealed bodies straight from bloody over wss; ntfy is only the fallback
+  setDirect(url: string) {
+    if (!url || url === this.wsUrl) return;
+    this.wsUrl = url; LS.set('directURL', url);
+    this.ws?.close(); this.ws = null; this.direct();
+  }
+  direct(delay = 1) {
+    if (!this.wsUrl || this.ws || this.ctrl.signal.aborted) return;
+    const ws = new WebSocket(this.wsUrl);
+    this.ws = ws;
+    let opened = false;
+    ws.onopen = () => { opened = true; delay = 1; this.onOnline(true); };
+    ws.onmessage = e => { if (typeof e.data === 'string') this.deliver(e.data, false); };
+    ws.onclose = () => {
+      if (this.ws === ws) this.ws = null;
+      const next = opened ? 1 : Math.min(delay * 2, 60);
+      if (!this.ctrl.signal.aborted) setTimeout(() => this.direct(next), next * 1000);
+    };
+  }
+  async deliver(body: string, fallback: boolean) {
+    if (this.seen.has(body)) return;
+    this.seen.add(body);
+    if (this.seen.size > 500) this.seen.delete(this.seen.values().next().value as string);
+    try {
+      const o = await this.box.open(body);
+      if (!fallback || FALLBACK_TYPES.has(o.type)) this.onEvent(o);
+    } catch {}
+  }
 
   async listen(base: string, fallback: boolean) {
     const ck = 'cursor.' + base;
@@ -29,7 +61,7 @@ export class Relay {
         const r = await fetch(`${base}-dn/json?since=${encodeURIComponent(since)}`, { signal: this.ctrl.signal, cache: 'no-store' });
         if (r.status === 429) pause = Math.max(pause, 30);
         if (!r.ok || !r.body) throw new Error('HTTP ' + r.status);
-        if (!fallback) this.onOnline(true);
+        if (!fallback && !this.ws) this.onOnline(true);
         pause = 1;
         const rd = r.body.pipeThrough(new TextDecoderStream()).getReader();
         let buf = '';
@@ -44,17 +76,14 @@ export class Relay {
             let ev;
             try { ev = JSON.parse(line); } catch { continue; }
             if (ev.event !== 'message') continue;
-            try {
-              const o = await this.box.open(ev.message);
-              if (!fallback || FALLBACK_TYPES.has(o.type)) this.onEvent(o);
-            } catch {}
+            await this.deliver(ev.message, fallback);
             LS.set(ck, { id: ev.id, at: Date.now() });
           }
         }
       } catch {
         if (this.ctrl.signal.aborted) return;
       }
-      if (!fallback) this.onOnline(false);
+      if (!fallback && this.ws?.readyState !== WebSocket.OPEN) this.onOnline(false);
       await sleep(pause * 1000);
       pause = Math.min(pause * 2, fallback ? 60 : 15);
     }
@@ -66,6 +95,9 @@ export class Relay {
     if (!att && body.length > LIMIT) {
       att = await this.box.encrypt(enc.encode(body));
       body = await this.box.seal({ type: 'sealed_request', id: obj.id });
+    }
+    if (!att && base === this.base && this.ws?.readyState === WebSocket.OPEN) {
+      try { this.ws.send(body); return true; } catch {}
     }
     // plain text body = simple CORS request (no preflight, half the ntfy rate budget); attachments need headers
     const init: RequestInit = att ? { method: 'PUT', headers: { 'X-Message': body, Filename: 'v.bin' }, body: att as BodyInit }

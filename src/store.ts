@@ -95,6 +95,7 @@ function onEvent(e: Ev) {
   const re: string = e.re || '';
   switch (e.type) {
     case 'state': {
+      if (typeof e.directURL === 'string') relay?.setDirect(e.directURL);
       if (Array.isArray(e.sessions)) {
         const seen = new Set<string>();
         S.sessions = e.sessions.filter((s: Ev) => s.mode && s.mode !== 'docs' && !seen.has(s.mode) && seen.add(s.mode))
