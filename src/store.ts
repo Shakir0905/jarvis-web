@@ -599,14 +599,21 @@ export async function chatsPoll(force = false) {
 export async function chatsAll() {
   if (!relay || document.hidden) return;
   try {
-    const d = await wfRequest('wf_chats', { mode: '*' }, 40e3);
-    for (const [m, v] of Object.entries(d.all || {})) W.data[m] = v as { at: number; chats: WorkChat[] };
+    const since: Record<string, number> = {}, have: number[] = [];
+    for (const [m, v] of Object.entries(W.data)) { since[m] = v.at; for (const c of v.chats || []) if (c.img) have.push(c.id); }
+    const d = await wfRequest('wf_chats', { mode: '*', since, have }, 40e3);
+    for (const [m, v] of Object.entries(d.all || {})) {
+      const old = new Map((W.data[m]?.chats || []).map(c => [c.id, c.img]));
+      const n = v as { at: number; chats: WorkChat[] };
+      for (const c of n.chats) if (c.img === '=') c.img = old.get(c.id) || '';
+      W.data[m] = n;
+    }
     LS.set('chats.by', W.data);
     if (!R.chat) { const n = incoming()[0]; if (n) replyOpen(n.mode, n.chat.id); }
     emit();
   } catch {}
 }
-setInterval(chatsAll, 60e3); setTimeout(chatsAll, 8e3);
+setInterval(chatsAll, 600e3); setTimeout(chatsAll, 8e3);
 const lastIn = (c: WorkChat) => [...c.msgs].reverse().find(m => m.who !== 'me');
 const seenKey = (c: WorkChat) => `${c.id}:${lastIn(c)?.id || 0}`;
 export const R = { chat: null as null | { mode: string; id: number }, text: '', token: '', busy: false, error: '', seen: LS.get<string[]>('reply.seen', []) };
