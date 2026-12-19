@@ -18,14 +18,12 @@ export function ReplyPanel() {
   // voice: tap to record, tap again to stop; the recognized words go straight to Claude as the change request
   if (!R.chat || !c || R.min) {
     const inc = incoming();
+    // collapsed: no panel at all, only a floating arrow at the right edge; a glowing light on it when a chat waits for a reply
+    const open = () => inc.length ? replyOpen(inc[0].mode, inc[0].chat.id) : replyToggle(false);
     return (
-      <aside id="reply" className="rail">
-        <button className="mini" title="Open" onClick={() => replyToggle(false)}><Icon n="left" s={16} /></button>
-        {inc.slice(0, 8).map(n => (
-          <button key={n.chat.id} className="wcav new" title={n.chat.name} onClick={() => replyOpen(n.mode, n.chat.id)}>
-            {n.chat.img ? <img src={n.chat.img} alt="" /> : <span>{n.chat.name.slice(0, 1).toUpperCase()}</span>}</button>
-        ))}
-      </aside>
+      <button id="replyarrow" className={inc.length ? 'new' : ''} title={inc.length ? inc[0].chat.name : 'Open'} onClick={open}>
+        <Icon n="left" s={16} />{inc.length > 0 && <i className="glow" />}
+      </button>
     );
   }
   const more = incoming().filter(x => x.chat.id !== c.id).length;

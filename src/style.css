@@ -496,9 +496,12 @@ header > *, .hright > * { pointer-events: auto; }
 .rps:disabled { opacity: .5; }
 .rpv { display: grid; place-items: center; }
 .rpv.rec { color: #ff7a5c; box-shadow: 0 0 10px rgba(255, 110, 80, .55); }
-#reply.rail { width: 48px; padding: 12px 0; align-items: center; gap: 10px; }
-#reply.rail .wcav { border: 0; padding: 0; cursor: pointer; }
-#reply.rail .wcav.new { box-shadow: 0 0 0 2px rgba(143, 216, 255, .7), 0 0 10px rgba(94, 196, 255, .5); }
+#replyarrow { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); z-index: 5; width: 26px; height: 44px; border-radius: 9px;
+  display: grid; place-items: center; color: var(--dim); opacity: .55; transition: opacity .15s, color .15s, background .15s; }
+#replyarrow:hover { opacity: 1; color: var(--text); background: var(--panel); }
+#replyarrow.new { opacity: 1; color: var(--ice); }
+#replyarrow .glow { position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--ice);
+  box-shadow: 0 0 7px 1px rgba(140, 200, 245, .75); animation: glow 1.6s ease-in-out infinite; }
 #reply .mini.flip svg { transform: scaleX(-1); }
 .ftile.fshow { opacity: .55; justify-content: center; align-items: center; gap: 4px; }
 .icon.wave.rec { color: #ffb36b; filter: drop-shadow(0 0 6px rgba(255,140,60,.8)); animation: hfpulse 1.6s ease-in-out infinite; }
