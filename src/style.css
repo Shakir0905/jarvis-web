@@ -594,7 +594,7 @@ pre, .bubble pre { background: #15181b !important; border: 0 !important; }
   font-feature-settings: 'kern', 'liga', 'calt'; font-optical-sizing: auto;
   letter-spacing: 0; word-spacing: .02em; hyphens: auto; text-wrap: pretty;
 }
-.msg .bubble { font-size: 15.5px; line-height: 1.62; }
+.msg .bubble { font-size: 15.5px; line-height: 1.62; font-weight: 480; }
 .msg.bot .bubble { max-width: 70ch; }
 .msg .bubble p { margin: 0 0 .7em; } .msg .bubble p:last-child { margin-bottom: 0; }
 .msg .bubble li { margin: .2em 0; }
