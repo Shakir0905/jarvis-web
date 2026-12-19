@@ -286,7 +286,7 @@ export async function sendText(text: string, m = S.mode) {
   const ok = await relay.send('msg', { text, mode: m, replyDrafts: true, replyFallback: true }, { durable: true, id });
   if (!ok) {
     const it = chat(m).find(i => i.id === id);
-    if (it && it.status === 'sending') { it.status = 'failed'; saveChat(m); emit(); }
+    
   }
 }
 // Photo: JPEG to the bot (type `photo`, like the iPhone app); it lands in the tab's session like a Telegram photo.
@@ -310,7 +310,7 @@ export async function sendPhoto(jpg: Uint8Array, thumb: string, caption: string,
   const ok = await relay.send('photo', { ext: 'jpg', text: caption, mode: m, replyDrafts: true, replyFallback: true }, { attachment: jpg, durable: true, id });
   if (!ok) {
     const it = chat(m).find(i => i.id === id);
-    if (it && it.status === 'sending') { it.status = 'failed'; saveChat(m); emit(); }
+    
   }
 }
 export async function resend(id: string) {
@@ -324,7 +324,7 @@ export async function resend(id: string) {
     ? await relay.send('photo', { ext: 'jpg', text: w.text, mode: w.mode, replyDrafts: true, replyFallback: true }, { attachment: jpg, durable: true, id })
     : await relay.send('msg', { text: w.text, mode: w.mode, replyDrafts: true, replyFallback: true }, { durable: true, id });
   const it = chat(w.mode).find(i => i.id === id);
-  if (it && !w.acked) { it.status = ok ? 'sending' : 'failed'; saveChat(w.mode); emit(); }
+  if (it && !w.acked) { it.status = 'sending'; saveChat(w.mode); emit(); }
 }
 // durable requests: resend until the relay acknowledges (it de-duplicates by id)
 setInterval(() => {
