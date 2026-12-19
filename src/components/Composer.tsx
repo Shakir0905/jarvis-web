@@ -141,56 +141,55 @@ export function Composer() {
     lay.current.hold = true;   // spoken text is never layout-converted
     grow(); save();
   };
-  // live recognition like on the iPhone: the browser's own speech engine types words as they are spoken;
-  // if it is missing or fails before any word, the whisper path below takes over (and stays for this session)
-  const sr = useRef<any>(null);
-  const live = () => {
-    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SR || sessionStorage.getItem('sr.off')) return false;
-    const r = new SR(), i = ref.current!, m = S.mode;
-    r.lang = 'ru-RU'; r.continuous = true; r.interimResults = true;
-    const a = i.selectionStart, before = i.value.slice(0, a), after = i.value.slice(i.selectionEnd);
-    const lead = before && !/\s$/.test(before) ? ' ' : '';
-    let got = false, fellBack = false;
-    r.onresult = (e: any) => {
-      got = true;
-      let t = '';
-      for (let k = 0; k < e.results.length; k++) t += e.results[k][0].transcript;
-      t = t.replace(/\s+/g, ' ').trim();
-      if (S.mode !== m || !t) return;
-      i.value = before + lead + t + after;
-      const c = (before + lead + t).length; i.setSelectionRange(c, c);
-      lay.current.hold = true; grow();
-    };
-    r.onerror = (e: any) => {
-      if (!got && e.error !== 'no-speech' && e.error !== 'aborted') { sessionStorage.setItem('sr.off', e.error); fellBack = true; }
-    };
-    r.onend = () => { sr.current = null; setRec(''); save(); if (fellBack) mic(); };
-    try { r.start(); } catch { return false; }
-    sr.current = r; setRec('rec');
-    return true;
+  // Mic. On the MSI local front (localhost:8787) audio goes straight to bloody's whisper through an ssh tunnel
+  // (localhost:8766), re-recognized every second while speaking, so words show up live like on the iPhone.
+  // Anywhere else, or if the tunnel is down, the recording goes through the relay once it stops.
+  const STT = location.origin === 'http://localhost:8787' ? 'http://localhost:8766/v1/audio/transcriptions' : '';
+  const direct = async (blob: Blob, ext: string, live: boolean) => {
+    const f = new FormData();
+    f.append('file', blob, 'a.' + ext); f.append('model', 'whisper-1'); if (live) f.append('profile', 'jarvis-live');
+    const r = await fetch(STT, { method: 'POST', body: f });
+    if (!r.ok) throw new Error('stt ' + r.status);
+    const t = String((await r.json()).text || '').trim();
+    return /субтитр|продолжение следует|dimatorzok/i.test(t) ? '' : t;
   };
   const mic = async () => {
     if (rec === 'busy') return;
-    if (sr.current) { sr.current.stop(); return; }
     if (recorder.current) { recorder.current.stop(); return; }
-    if (live()) return;
     let stream: MediaStream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return; }
     const r = new MediaRecorder(stream, MIME ? { mimeType: MIME } : undefined);
-    const parts: Blob[] = [], m = S.mode;
-    r.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
+    const parts: Blob[] = [], m = S.mode, ext = extOf(r.mimeType), i = ref.current!;
+    const at = i.selectionStart, before = i.value.slice(0, at), after = i.value.slice(i.selectionEnd);
+    const lead = before && !/\s$/.test(before) ? ' ' : '';
+    let busy = false, ok = !!STT, done = false;
+    const show = (t: string) => {
+      if (S.mode !== m) return;
+      i.value = before + (t ? lead + t : '') + after;
+      const c = (before + (t ? lead + t : '')).length; i.setSelectionRange(c, c);
+      lay.current.hold = true; grow();
+    };
+    r.ondataavailable = e => {
+      if (e.data.size) parts.push(e.data);
+      if (!ok || busy || done || r.state !== 'recording') return;
+      busy = true;
+      direct(new Blob(parts, { type: r.mimeType }), ext, true).then(t => { if (!done) show(t); }).catch(() => { ok = false; }).finally(() => { busy = false; });
+    };
     r.onstop = async () => {
+      done = true;
       stream.getTracks().forEach(t => t.stop());
       recorder.current = null;
       if (!parts.length) { setRec(''); return; }
       setRec('busy');
       const blob = new Blob(parts, { type: r.mimeType });
-      try { insert((await transcribe(new Uint8Array(await blob.arrayBuffer()), extOf(r.mimeType))).trim(), m); } catch {}
+      if (STT) {
+        try { const t = await direct(blob, ext, false); show(t); if (S.mode !== m) insert(t, m); save(); setRec(''); return; } catch { show(''); }
+      }
+      try { insert((await transcribe(new Uint8Array(await blob.arrayBuffer()), ext)).trim(), m); } catch {}
       setRec('');
     };
     recorder.current = r;
-    r.start();
+    r.start(STT ? 1000 : undefined);
     setRec('rec');
   };
   useEffect(() => () => recorder.current?.stop(), []);
