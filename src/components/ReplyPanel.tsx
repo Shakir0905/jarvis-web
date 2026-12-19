@@ -1,6 +1,6 @@
 import { Icon } from './Icon';
-import { useEffect, useState } from 'react';
-import { R, S, label, replyChat, replyClose, replyDraft, replySend, incoming } from '../store';
+import { useEffect, useRef, useState } from 'react';
+import { R, S, transcribe, label, replyChat, replyClose, replyDraft, replySend, incoming } from '../store';
 import { ago } from '../code';
 
 // Right panel: an incoming work-chat message with a ready reply. Send = tap; the line below asks Claude to rework it.
@@ -8,11 +8,30 @@ export function ReplyPanel() {
   const c = replyChat();
   const [ask, setAsk] = useState('');
   const [, bump] = useState(0);
+  const rec = useRef<MediaRecorder | null>(null);
+  const [voice, setVoice] = useState('');
   const state = R.token ? S.sendStates[R.token] : '';
   useEffect(() => { if (state === 'sent') { const t = setTimeout(() => replyClose(), 900); return () => clearTimeout(t); } }, [state]);
   if (!R.chat || !c) return null;
   const more = incoming().filter(x => x.chat.id !== c.id).length;
-  const go = () => { const a = ask.trim(); if (!a || R.busy) return; setAsk(''); replyDraft(a); };
+  const go = (t = ask) => { const a = t.trim(); if (!a || R.busy) return; setAsk(''); replyDraft(a); };
+  // voice: tap to record, tap again to stop; the recognized words go straight to Claude as the change request
+  const mic = async () => {
+    if (rec.current) { rec.current.stop(); return; }
+    let stream: MediaStream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return; }
+    const r = new MediaRecorder(stream), parts: Blob[] = [];
+    r.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
+    r.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop()); rec.current = null;
+      if (!parts.length) { setVoice(''); return; }
+      setVoice('busy');
+      const ext = /ogg/.test(r.mimeType) ? 'ogg' : /mp4/.test(r.mimeType) ? 'm4a' : 'webm';
+      try { go(await transcribe(new Uint8Array(await new Blob(parts, { type: r.mimeType }).arrayBuffer()), ext)); } catch {}
+      setVoice('');
+    };
+    rec.current = r; r.start(); setVoice('rec');
+  };
   return (
     <aside id="reply">
       <div className="rph">
@@ -30,8 +49,10 @@ export function ReplyPanel() {
       <textarea className="rpd" value={R.busy && !R.text ? '' : R.text} placeholder={R.busy ? 'Drafting…' : R.error || ''}
         onChange={e => { R.text = e.target.value; S.edits[R.token] = R.text; bump(x => x + 1); }} />
       <div className="rpa">
-        <input value={ask} placeholder={R.busy ? 'Drafting…' : 'Change it…'} onChange={e => setAsk(e.target.value)}
+        <input value={ask} placeholder={voice === 'rec' ? 'Listening…' : R.busy ? 'Drafting…' : 'Change it…'} onChange={e => setAsk(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); go(); } }} />
+        <button className={'mini rpv' + (voice ? ' ' + voice : '')} title={voice === 'rec' ? 'Stop' : 'Voice'} onClick={mic} disabled={voice === 'busy'}>
+          {voice === 'busy' ? '…' : <Icon n="mic" s={16} />}</button>
         <button className="rps" disabled={!R.token || R.busy || state === 'sending' || state === 'sent'} onClick={replySend} title="Send">
           {state === 'sent' ? '✓' : state === 'sending' ? '…' : state === 'failed' ? '↻' : <Icon n="send" s={18} />}</button>
       </div>

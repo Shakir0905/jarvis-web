@@ -491,3 +491,5 @@ header > *, .hright > * { pointer-events: auto; }
 .rpa input:focus, .rpd:focus { outline: none; border-color: rgba(143, 216, 255, .4); }
 .rps { border-radius: 9px; padding: 0; width: 38px; display: grid; place-items: center; background: rgba(94, 196, 255, .18); color: var(--ice); border: 1px solid rgba(143, 216, 255, .35); }
 .rps:disabled { opacity: .5; }
+.rpv { display: grid; place-items: center; }
+.rpv.rec { color: #ff7a5c; box-shadow: 0 0 10px rgba(255, 110, 80, .55); }
