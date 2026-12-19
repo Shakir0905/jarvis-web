@@ -20,7 +20,7 @@ export const TABS: Record<string, TabDef> = {
   yasner: project('#4A90FF'),
   rvs: project('#FF8A3D'),
   // own screens
-  korzina: { screen: 'food', accent: '#8ee3cf', views: ['Food'], chat: true, cards: true },
+  korzina: { screen: 'food', accent: '#8ee3cf', views: ['Food', 'Chat'], chat: true, cards: true },
   finance: { screen: 'finance', accent: '#9ff0d2', views: ['Balance', 'Chat'], chat: true, cards: true },
   jobs: { screen: 'jobs', accent: '#7fb4ff', views: ['Pipeline', 'Chat'], chat: true, cards: true },
   flat: { screen: 'chat', accent: '#8fd0e8', views: ['Chat'], chat: true },

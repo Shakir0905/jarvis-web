@@ -18,7 +18,7 @@ const talk = () => <><Chat /><Composer /></>;
 const SCREENS: Record<Screen, (view: string, mode: string) => React.ReactNode> = {
   // code projects: Chat | Files | Tasks
   project: v => v === 'Files' ? <ProjectFiles /> : v === 'Tasks' ? <ProjectTasks /> : v === 'Team' ? <ProjectChats /> : talk(),
-  food: () => <><Food />{talk()}</>,
+  food: v => v === 'Chat' ? talk() : <Food />,  // Food | Chat, like Finance's Balance | Chat
   finance: v => v === 'Balance' ? <FinanceBalance /> : <><CardStrip cards={cardsOf('finance')} />{talk()}</>,
   jobs: v => v === 'Pipeline' ? <JobsPipeline /> : <><JobsStatus />{talk()}</>,
   // a tab with only its cards as data (Flat): tiles above the chat; give it its own kind once it has a data source

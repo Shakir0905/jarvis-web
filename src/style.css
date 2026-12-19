@@ -581,3 +581,4 @@ pre, .bubble pre { background: #15181b !important; border: 0 !important; }
 #composer .mic.rec { color: var(--alarm); }
 #composer .wave.hf { color: var(--ice); background: rgba(140, 200, 245, .12); animation: hfpulse 1.6s ease-in-out infinite; }
 #composer .wave.hfaway { color: var(--ice); opacity: .55; }
+.s-food > #food:only-child { flex: 1; max-height: none; }
