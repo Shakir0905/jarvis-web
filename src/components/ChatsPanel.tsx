@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { S, W, label, chatsPoll, type WorkChat } from '../store';
+import { S, W, label, chatsPoll, replyOpen, type WorkChat } from '../store';
 import { ago } from '../code';
 
 // Team view of a project tab: latest messages of its work chats (the project's Telegram folder), newest first.
@@ -25,7 +25,7 @@ export function ProjectChats() {
         {d?.chats.map(c => {
           const all = !!open[c.id], msgs = all ? c.msgs : c.msgs.slice(-3), href = link(c);
           return (
-            <div key={c.id} className={'titem wc' + (c.unread ? ' unread' : '')} onClick={() => setOpen({ ...open, [c.id]: !all })}>
+            <div key={c.id} className={'titem wc' + (c.unread ? ' unread' : '')} onClick={() => { setOpen({ ...open, [c.id]: true }); replyOpen(S.mode, c.id); }}>
               <div className="wcav">{c.img ? <img src={c.img} alt="" /> : <span>{c.name.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 1).toUpperCase()}</span>}</div>
               <div className="wcb">
               <div className="trowh">

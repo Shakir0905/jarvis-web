@@ -1,3 +1,4 @@
+import { ReplyPanel } from './ReplyPanel';
 import { useEffect, useState } from 'react';
 import { S, cycleSub, cycleTab, jumpGroup, emit, escape, setView, settleTab, switchTo, tabList, useStore, viewOf } from '../store';
 import { tabDef } from '../tabs';
@@ -91,6 +92,7 @@ export function App() {
         <Header />
         <TabScreen />
       </main>
+      <ReplyPanel />
       {update && <button id="update" title="New version" onClick={() => location.reload()}>↻</button>}
     </section>
   );

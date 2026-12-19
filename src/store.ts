@@ -594,6 +594,57 @@ export async function chatsPoll(force = false) {
   catch (e) { W.error = (e as Error).message; }
   W.busy = false; emit();
 }
+// every minute, all project tabs at once: a new incoming message opens the reply panel on the right
+export async function chatsAll() {
+  if (!relay || document.hidden) return;
+  try {
+    const d = await wfRequest('wf_chats', { mode: '*' }, 40e3);
+    for (const [m, v] of Object.entries(d.all || {})) W.data[m] = v as { at: number; chats: WorkChat[] };
+    LS.set('chats.by', W.data);
+    if (!R.chat) { const n = incoming()[0]; if (n) replyOpen(n.mode, n.chat.id); }
+    emit();
+  } catch {}
+}
+setInterval(chatsAll, 60e3); setTimeout(chatsAll, 8e3);
+const lastIn = (c: WorkChat) => [...c.msgs].reverse().find(m => m.who !== 'me');
+const seenKey = (c: WorkChat) => `${c.id}:${lastIn(c)?.id || 0}`;
+export const R = { chat: null as null | { mode: string; id: number }, text: '', token: '', busy: false, error: '', seen: LS.get<string[]>('reply.seen', []) };
+// unread incoming messages not handled yet (newest first)
+export function incoming() {
+  const out: { mode: string; chat: WorkChat }[] = [];
+  for (const [mode, v] of Object.entries(W.data)) for (const c of v.chats || [])
+    if (c.unread > 0 && c.msgs[c.msgs.length - 1]?.who !== 'me' && !R.seen.includes(seenKey(c))) out.push({ mode, chat: c });
+  return out.sort((a, b) => b.chat.at - a.chat.at);
+}
+export const replyChat = () => R.chat ? W.data[R.chat.mode]?.chats.find(c => c.id === R.chat!.id) || null : null;
+export function replyOpen(mode: string, id: number) {
+  R.chat = { mode, id }; R.text = ''; R.token = ''; R.error = '';
+  replyDraft();
+}
+export function replyClose(done = true) {
+  const c = replyChat();
+  if (done && c) { R.seen = [...R.seen.filter(k => k !== seenKey(c)), seenKey(c)].slice(-300); LS.set('reply.seen', R.seen); }
+  R.chat = null; R.text = ''; R.token = '';
+  const n = incoming()[0]; if (n) replyOpen(n.mode, n.chat.id);
+  emit();
+}
+export async function replyDraft(ask = '') {
+  const at = R.chat; if (!at) return;
+  R.busy = true; R.error = ''; emit();
+  try {
+    const d = await wfRequest('wf_draft', { mode: at.mode, chat: at.id, ask, draft: ask ? R.text : '' }, 60e3);
+    if (R.chat === at) { R.text = d.text; R.token = d.token; }
+  } catch (e) { if (R.chat === at) R.error = (e as Error).message; }
+  if (R.chat === at) R.busy = false;
+  emit();
+}
+export async function replySend() {
+  if (!R.token || !R.text.trim()) return;
+  const token = R.token;
+  S.edits[token] = R.text;
+  await sendReplyDraft(token, '');
+}
+
 export function chatsTick() {
   clearTimeout(W.timer);
   if (viewOf() !== 'Team' || document.hidden) return;
