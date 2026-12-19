@@ -12,6 +12,9 @@ export function Header() {
   useLayoutEffect(() => {
     const r = document.documentElement.style, t = document.getElementById('title'), h = document.querySelector('.hright');
     r.setProperty('--tw', (t ? t.offsetWidth / 2 + 14 : 120) + 'px');
+    // the names can slide off center when the header is tight: the mask follows their real middle
+    const c = document.getElementById('chat');
+    if (t && c) { const a = t.getBoundingClientRect(), b = c.getBoundingClientRect(); r.setProperty('--tc', (a.left + a.width / 2 - b.left) + 'px'); }
     r.setProperty('--hw', (h ? (h as HTMLElement).offsetWidth + 14 : 120) + 'px');
   });
   return (
