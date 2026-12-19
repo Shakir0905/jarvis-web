@@ -134,9 +134,11 @@ async function sayNext() {
   speaking = sayQ.length ? 1 : performance.now() + 400;  // a short tail so the last word's echo is not heard as speech
   sayNext();
 }
+const said: string[] = [];   // one reply can come twice (live event and history sync): read it once
 function say(text: string) {
   const t = clean(text);
-  if (!t) return;
+  if (!t || said.includes(t)) return;
+  said.push(t); if (said.length > 20) said.shift();
   for (const p of t.match(/[^.!?…]+[.!?…]*/g) || [t]) if (p.trim()) sayQ.push(p.trim());
   sayNext();
 }

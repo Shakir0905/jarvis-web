@@ -252,10 +252,14 @@ function mergeHistory(m: string, arr: Ev[]) {
     }
   }
   // keep reply links and states found locally
-  for (const h of hist) {
+  const fresh: Item[] = [];
+  const lastMine = hist.map(h => h.mine).lastIndexOf(true);
+  hist.forEach((h, k) => {
     const l = local.find(i => i.mine === h.mine && norm(i.text) === norm(h.text));
     if (l) { h.id = l.id; if (l.replyTo) h.replyTo = l.replyTo; if (l.status) h.status = l.status; if (l.photo) h.photo = l.photo; }
-  }
+    else if (!h.mine && k > lastMine && local.length) fresh.push(h);   // a reply that came only through history sync
+  });
+  for (const h of fresh) replyHook.fn?.(m, h.text);
   const histTexts = new Set(hist.filter(h => h.mine).map(h => norm(h.text)));
   const pending = local.filter(i => i.mine && S.waiting[i.id] && !histTexts.has(norm(i.text)) && !head.includes(i));
   chats[m] = [...head, ...hist, ...pending];
