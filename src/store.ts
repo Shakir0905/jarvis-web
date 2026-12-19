@@ -246,18 +246,19 @@ function mergeHistory(m: string, arr: Ev[]) {
     .map(x => ({ id: 'h' + hashStr((x.mine ? 'm' : 'r') + x.text), mine: !!x.mine, text: x.mine ? photoLabel(x.text) : x.text, options: x.options }));
   const local = chat(m);
   if (!hist.length && local.length) return;   // empty transcript must not wipe the chat
-  let head: Item[] = [];
-  if (hist.length) {
-    const first = hist[0];
-    for (let j = local.length - 1; j >= 0; j--) {
-      if (local[j].mine === first.mine && norm(local[j].text) === norm(first.text)) { head = local.slice(0, j); break; }
-    }
+  // long replies come truncated in the transcript: compare by prefix
+  const key = (i: Item) => (i.mine ? 'm' : 'r') + norm(i.text).slice(0, 2000);
+  // anchor on the first transcript message this chat already has: messages sent from other screens
+  // (Telegram, iPhone) are unknown here and must not wipe everything before them
+  let head: Item[] = local.slice();
+  anchor: for (const h of hist) {
+    for (let j = local.length - 1; j >= 0; j--) if (key(local[j]) === key(h)) { head = local.slice(0, j); break anchor; }
   }
   // keep reply links and states found locally
   const fresh: Item[] = [];
   const lastMine = hist.map(h => h.mine).lastIndexOf(true);
   hist.forEach((h, k) => {
-    const l = local.find(i => i.mine === h.mine && norm(i.text) === norm(h.text));
+    const l = local.find(i => key(i) === key(h));
     if (l) { h.id = l.id; if (l.replyTo) h.replyTo = l.replyTo; if (l.status) h.status = l.status; if (l.photo) h.photo = l.photo; }
     else if (!h.mine && k > lastMine && local.length) fresh.push(h);   // a reply that came only through history sync
   });
@@ -265,7 +266,6 @@ function mergeHistory(m: string, arr: Ev[]) {
   const histTexts = new Set(hist.filter(h => h.mine).map(h => norm(h.text)));
   const pending = local.filter(i => i.mine && S.waiting[i.id] && !histTexts.has(norm(i.text)) && !head.includes(i));
   // replies newer than the transcript (it lags, e.g. across a restart) stay instead of vanishing
-  const key = (i: Item) => (i.mine ? 'm' : 'r') + norm(i.text);
   const all = new Set(hist.map(key));
   let j = local.length - 1;
   while (j >= 0 && !all.has(key(local[j]))) j--;
