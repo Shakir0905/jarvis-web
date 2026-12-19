@@ -153,8 +153,21 @@ export function Composer() {
     const t = String((await r.json()).text || '').trim();
     return /субтитр|продолжение следует|dimatorzok/i.test(t) ? '' : t;
   };
+  // Space while recording: stop and send the recognized text right away
+  const sendAfter = useRef(false);
+  const sendRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || !recorder.current || e.ctrlKey || e.altKey || e.metaKey) return;
+      e.preventDefault(); e.stopPropagation();
+      sendAfter.current = true; recorder.current.stop();
+    };
+    window.addEventListener('keydown', k, true);
+    return () => window.removeEventListener('keydown', k, true);
+  }, []);
   const mic = async () => {
     if (rec === 'busy') return;
+    sendAfter.current = false;
     if (recorder.current) { recorder.current.stop(); return; }
     let stream: MediaStream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return; }
@@ -183,16 +196,18 @@ export function Composer() {
       setRec('busy');
       const blob = new Blob(parts, { type: r.mimeType });
       if (STT) {
-        try { const t = await direct(blob, ext, false); show(t); if (S.mode !== m) insert(t, m); save(); setRec(''); return; } catch { show(''); }
+        try { const t = await direct(blob, ext, false); show(t); if (S.mode !== m) insert(t, m); save(); setRec(''); if (sendAfter.current && S.mode === m) sendRef.current(); return; } catch { show(''); }
       }
       try { insert((await transcribe(new Uint8Array(await blob.arrayBuffer()), ext)).trim(), m); } catch {}
       setRec('');
+      if (sendAfter.current && S.mode === m) sendRef.current();
     };
     recorder.current = r;
     r.start(STT ? 1000 : undefined);
     setRec('rec');
   };
   useEffect(() => () => recorder.current?.stop(), []);
+  sendRef.current = () => send();
   const send = () => {
     const i = ref.current!, hold = lay.current.hold, v = hold ? i.value : fix(i.value);   // an undone fix is sent as typed
     if (!v.trim() && !att) return;
