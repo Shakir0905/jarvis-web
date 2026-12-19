@@ -147,9 +147,10 @@ export async function handsFree(on = !HF.on) {
   if (HF.on) return;
   let stream: MediaStream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch { return; }
-  const ctx = new AudioContext(), an = ctx.createAnalyser();
-  an.fftSize = 1024; ctx.createMediaStreamSource(stream).connect(an);
-  const buf = new Float32Array(an.fftSize);
+  // the level is measured in the audio thread (ScriptProcessor), not a page timer: works with the window in the background or minimized
+  const ctx = new AudioContext(), sp = ctx.createScriptProcessor(2048, 1, 1);
+  ctx.createMediaStreamSource(stream).connect(sp); sp.connect(ctx.destination);  // output stays silent
+  const step = 2048 / ctx.sampleRate * 1000;
   let r: MediaRecorder | null = null, parts: Blob[] = [], speech = false, quiet = 0, segStart = 0, floor = 0.005, alive = true;
   const begin = () => {
     parts = []; speech = false; quiet = 0; segStart = performance.now();
@@ -170,8 +171,9 @@ export async function handsFree(on = !HF.on) {
     rr.stop();
     if (alive) begin();
   };
-  const tick = window.setInterval(() => {
-    an.getFloatTimeDomainData(buf);
+  sp.onaudioprocess = ev => {
+    if (!alive) return;
+    const buf = ev.inputBuffer.getChannelData(0);
     let e = 0; for (const x of buf) e += x * x;
     const rms = Math.sqrt(e / buf.length);
     if (!speech) floor = floor * 0.95 + Math.min(rms, 0.05) * 0.05;  // adaptive noise floor
@@ -179,15 +181,15 @@ export async function handsFree(on = !HF.on) {
     const now = performance.now();
     if (speaking === 1 || speaking > now) { if (!speech) segStart = now; return; }
     if (loud) { speech = true; quiet = 0; }
-    else if (speech) { quiet += 50; if (quiet >= 800) cut(true); }
+    else if (speech) { quiet += step; if (quiet >= 800) cut(true); }
     if (speech && now - segStart > 60e3) cut(true);         // one phrase at most a minute
     else if (!speech && now - segStart > 8e3) cut(false);   // drop long silence, keep the buffer small
-  }, 50);
+  };
   begin();
   HF.on = true; HF.heard = ''; emit();
   replyHook.fn = (m, text) => { if (m === hfMode) say(text); };
   hfStop = () => {
-    alive = false; clearInterval(tick);
+    alive = false; sp.onaudioprocess = null; sp.disconnect();
     if (r && r.state !== 'inactive') cut(speech);
     stream.getTracks().forEach(t => t.stop()); ctx.close();
     HF.on = false; hfStop = null; replyHook.fn = null; hush(); emit();
