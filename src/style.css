@@ -441,9 +441,9 @@ th { color: var(--dim); font-weight: 500; }
 @keyframes lay-in { from { opacity: 0; transform: translateX(-18px); } }
 
 /* new build live: reload pill */
-#update { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 50; width: 32px; height: 32px; padding: 0; border-radius: 50%;
+#update { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 50; height: 30px; padding: 0 14px; border-radius: 15px; white-space: nowrap;
   background: rgba(94, 196, 255, .14); color: var(--ice); border: 1px solid rgba(143, 216, 255, .3); backdrop-filter: blur(8px);
-  box-shadow: 0 0 16px rgba(94, 196, 255, .25); font-size: 17px; line-height: 1; }
+  box-shadow: 0 0 16px rgba(94, 196, 255, .25); font-size: 13px; line-height: 1; }
 #update:hover { background: rgba(94, 196, 255, .22); }
 #input::-webkit-scrollbar { display: none; }
 /* sub-tabs of the current group in the header (Ctrl+Tab cycles them) */
