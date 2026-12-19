@@ -208,6 +208,8 @@ th { color: var(--dim); font-weight: 500; }
   padding: 0; text-align: center; background: rgba(10, 18, 28, .96); color: var(--dim); border: 1px solid var(--line); }
 .patt button:hover { color: var(--alarm); }
 .mphoto { display: block; max-width: 220px; max-height: 220px; border-radius: 10px; margin: 2px 0 6px; cursor: pointer; user-select: none; -webkit-touch-callout: none; }
+.mphoto { transition: opacity .2s; }
+.mphoto.copied { opacity: .5; }
 .mphoto.big { max-width: min(100%, 720px); max-height: 70vh; }
 
 /* project views: Files, Tasks (fill the tab under its header) */

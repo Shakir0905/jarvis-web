@@ -125,7 +125,7 @@ function Mine({ it, w, fresh }: { it: Item; w: boolean; fresh: boolean }) {
   }, [stage, it.text]);
   return (
     <div className="msg mine">
-      <div className={'bubble' + (stage ? ' lay-' + stage : '')}>{it.photo && <img className="mphoto" src={it.photo} alt="" title="Click: reply · hold: open" {...photoTap(it.text)} />}<p dangerouslySetInnerHTML={{ __html: inline(stage === 'out' ? it.text : text).replace(/\n/g, '<br>') }} /></div>
+      <div className={'bubble' + (stage ? ' lay-' + stage : '')}>{it.photo && <img className="mphoto" src={it.photo} alt="" title="Click: copy · hold: open" {...photoTap()} />}<p dangerouslySetInnerHTML={{ __html: inline(stage === 'out' ? it.text : text).replace(/\n/g, '<br>') }} /></div>
       {w && (
         <div className="meta">
           {w && <button className="mini stop" title="Stop" onClick={() => stopRequest(it.id)}><Icon n="stop" s={14} /></button>}
@@ -161,8 +161,8 @@ function ReplyCard({ token, dest, text }: { token: string; dest: string; text: s
   );
 }
 
-// a photo in the chat: click quotes it to fix something, holding it opens it big (hold again to fold)
-function photoTap(text: string) {
+// a photo in the chat: click copies it like text messages, holding it opens it big (hold again to fold)
+function photoTap() {
   let t = 0, held = false;
   return {
     onPointerDown: (e: React.PointerEvent<HTMLImageElement>) => { const img = e.currentTarget; held = false; t = window.setTimeout(() => { held = true; img.classList.toggle('big'); }, 450); },
@@ -171,7 +171,9 @@ function photoTap(text: string) {
     onClick: (e: React.MouseEvent) => {
       e.stopPropagation();
       if (held) return;
-      S.quotes[S.mode] = text.startsWith('Photo') ? text : 'Photo · ' + text; emit(); document.getElementById('input')?.focus();
+      const img = e.currentTarget as HTMLImageElement, c = document.createElement('canvas');
+      c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d')!.drawImage(img, 0, 0);
+      c.toBlob(b => { if (b) navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]).then(() => { img.classList.add('copied'); window.setTimeout(() => img.classList.remove('copied'), 600); }, () => {}); }, 'image/png');
     },
   };
 }
