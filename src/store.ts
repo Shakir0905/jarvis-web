@@ -782,12 +782,16 @@ async function jobsData(e: Ev) {
 }
 
 // ---------- docs: the Docs store (wf_docs list, wf_doc file) ----------
-export const D = { docs: null as Ev[] | null, at: 0, error: '', loading: false, sel: '', q: '' };
+// the last list is kept locally: the tab opens filled at once even while the relay is slow or rate-limited, then refreshes
+const docsCached = (() => { try { return JSON.parse(localStorage.getItem('docs') || 'null'); } catch { return null; } })();
+export const D = { docs: docsCached as Ev[] | null, at: 0, error: '', loading: false, sel: '', q: '' };
 export async function docsLoad(force = false) {
   if (D.loading || (!force && Date.now() - D.at < 300e3) || !relay) return;
   D.loading = true; emit();
-  try { D.docs = (await wfRequest('wf_docs', {}, 60e3)).docs; D.at = Date.now(); D.error = ''; }
-  catch (e) { D.error = (e as Error).message; }
+  try {
+    D.docs = (await wfRequest('wf_docs', {}, 60e3)).docs; D.at = Date.now(); D.error = '';
+    try { localStorage.setItem('docs', JSON.stringify(D.docs)); } catch { /* full */ }
+  } catch (e) { D.error = (e as Error).message; window.setTimeout(() => S.mode === 'docs' && docsLoad(true), 20e3); }
   D.loading = false; emit();
 }
 // the tab is opened inside the click (popup blockers), filled once the file arrives; no tab: download instead
