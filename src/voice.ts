@@ -94,6 +94,15 @@ export function useVoice(ref: { current: Field | null }, hooks: VoiceHooks, prim
 // Hands-free: the mic stays on, every phrase (speech, then 0.8 s of silence) is recognized and sent to the current
 // session by itself, so features can be dictated one after another. Replies stay text. Tap the wave again to stop.
 export const HF = { on: false, heard: '' };
+// noise, fillers and whisper hallucinations are not sent; a lone word only if it is a real short answer
+const OK1 = /^(да|нет|ок|окей|стоп|хватит|давай|хорошо|отлично|понял|работает|нравится|слышу|спасибо|продолжай|готово|верно|согласен|отмена|yes|no|stop)$/i;
+function junk(t: string) {
+  const w = t.toLowerCase().replace(/[^a-zа-яё0-9\s-]/gi, ' ').trim().split(/\s+/).filter(Boolean);
+  if (!w.length) return true;
+  if (/субтитр|продолжение следует|dimatorzok|спасибо за просмотр|подписывайтесь|редактор субтитров/i.test(t)) return true;
+  if (w.every(x => /^(м+|мм+|э+|а+|о+|у+|хм+|ну|угу|ага|ха+|ах|эх|ой|блин|так|вот)$/.test(x))) return true;
+  return w.length === 1 && !OK1.test(w[0]);
+}
 // Replies in hands-free are read aloud: bloody's local TTS through the MSI tunnel (localhost:8767), else the browser voice.
 // The mic ignores sound while a reply plays (no echo loop); speaking a new phrase after it is the next turn.
 const TTS = location.origin === 'http://localhost:8787' ? 'http://localhost:8767/v1/tts' : '';
@@ -156,7 +165,7 @@ export async function handsFree(on = !HF.on) {
       let t = '';
       if (STT) try { t = await direct(blob, ext, false); } catch {}
       if (!t) try { t = (await transcribe(new Uint8Array(await blob.arrayBuffer()), ext)).trim(); } catch {}
-      if (t.length > 1) { HF.heard = t; hfMode = mode; emit(); sendText(t, mode); }
+      if (!junk(t)) { HF.heard = t; hfMode = mode; emit(); sendText(t, mode); }
     };
     rr.stop();
     if (alive) begin();
