@@ -23,7 +23,7 @@ export const TABS: Record<string, TabDef> = {
   korzina: { screen: 'food', accent: '#8ee3cf', views: ['Food'], chat: true, cards: true },
   finance: { screen: 'finance', accent: '#9ff0d2', views: ['Balance', 'Chat'], chat: true, cards: true },
   jobs: { screen: 'jobs', accent: '#7fb4ff', views: ['Pipeline', 'Chat'], chat: true, cards: true },
-  flat: { screen: 'cards', accent: '#8fd0e8', views: ['Flat'], chat: true, cards: true },
+  flat: { screen: 'chat', accent: '#8fd0e8', views: ['Chat'], chat: true },
   docs: { screen: 'docs', accent: '#c6e3f4', views: ['Docs'], chat: false, label: 'Docs' },
   chat: { screen: 'chat', accent: '#dbe8f2', views: ['Chat'], chat: true },
 };
