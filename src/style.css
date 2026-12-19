@@ -629,3 +629,9 @@ header .hright { grid-column: 3; grid-row: 1; justify-self: end; margin-left: 0;
 #composer .pquote { position: absolute; left: 14px; right: 14px; bottom: calc(100% + 6px); background: var(--bg); display: flex; align-items: center; gap: 8px; padding: 2px 0 4px 10px; border-left: 2px solid var(--ice); font-size: 13px; color: var(--dim); }
 #composer .pquote span { flex: 1; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 #composer .pquote button { background: none; border: 0; color: inherit; cursor: pointer; padding: 4px; }
+
+/* message actions (Reply, Stop) sit to the right of the bubble */
+.msg.mine { flex-direction: row; justify-content: flex-end; align-items: flex-end; gap: 6px; }
+.msg.bot { flex-direction: row; align-items: flex-end; gap: 4px; }
+.msg.bot > .bubble { min-width: 0; }
+.msg.bot .rq, .msg.mine .meta { flex: none; margin: 0; }
