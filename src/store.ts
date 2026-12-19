@@ -890,7 +890,7 @@ export function localUrl(path: string): Promise<string> {
       localBusy++;
       try {
         const id = crypto.randomUUID().toUpperCase();
-        const d = await wfRequest('wf_local', { path }, 90e3, id);
+        const d = await wfRequest('wf_local', { path }, 25e3, id);
         if (!/^https:\/\//.test(d.url || '')) throw new Error('Bad attachment');
         const r = await fetch(d.url, { cache: 'no-store' });
         if (!r.ok) throw new Error('Download failed');
@@ -907,7 +907,9 @@ export function localUrl(path: string): Promise<string> {
 export function hydrateLocal(root: ParentNode = document) {
   root.querySelectorAll<HTMLImageElement>('img.limg:not([data-l])').forEach(img => {
     img.dataset.l = '1';
-    localUrl(img.dataset.p!).then(u => { img.src = u; }, () => { img.replaceWith(document.createTextNode(img.alt)); });
+    const go = (n: number) => localUrl(img.dataset.p!).then(u => { img.src = u; },
+      () => n < 5 ? setTimeout(() => go(n + 1), 4000 * (n + 1)) : img.replaceWith(document.createTextNode(img.alt)));
+    go(0);
   });
 }
 document.addEventListener('click', e => {
