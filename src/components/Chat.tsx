@@ -82,9 +82,9 @@ function Msg({ it, last, fresh }: { it: Item; last: boolean; fresh: boolean }) {
   return (
     <div className="msg bot">
       <div className="bubble">
-        <Blocks blocks={mdCached(it.options?.length ? noList(it.text) : it.text)} />
+        <Blocks blocks={mdCached(last && it.options?.length ? noList(it.text) : it.text)} />
         {last && !!it.options?.length && (
-          <div className="opts">{it.options.map(o => { const k = optKind(o.title); return <button key={o.title} className={'chip ' + k} onClick={() => sendText(o.reply)}><span className="oi">{k === 'yes' ? '✓' : k === 'no' ? '✗' : '▷'}</span>{o.title}</button>; })}</div>
+          <div className="olist">{it.options.map((o, n) => <button key={o.title} onClick={() => sendText(o.reply)}><i>{n + 1}.</i>{o.title}</button>)}</div>
         )}
       </div>
     </div>

@@ -530,3 +530,52 @@ code, pre { font-weight: 450; }
 .opts .chip:first-child { border-color: rgba(143, 216, 255, .5); box-shadow: 0 0 10px rgba(94, 196, 255, .14); }
 .primary { font-weight: 600; border: 1px solid rgba(143, 216, 255, .35); box-shadow: 0 0 12px rgba(94, 196, 255, .15); }
 #composer { border-color: rgba(160, 215, 255, .22); }
+
+/* ===== minimal theme (19.12): neutral dark, one soft accent, no neon, no glow, no outlines ===== */
+:root {
+  --bg: #0e1013; --panel: rgba(255, 255, 255, .045); --panel2: rgba(255, 255, 255, .08); --line: rgba(255, 255, 255, .07);
+  --text: #ececef; --dim: #9198a1; --ice: #8cc8f5; --ice2: #6fb6ee; --alarm: #f07a55;
+}
+.haze { display: none; }
+#app { background: none; }
+*, *::before, *::after { text-shadow: none !important; }
+*:not(.popover):not(#effortpop):not(#limitspop) { box-shadow: none !important; }
+svg, .tab svg, .tab.on svg { filter: none !important; }
+body { font-weight: 400; letter-spacing: -.005em; }
+b, strong, .bubble b { color: #fff; font-weight: 600; }
+::selection { background: rgba(140, 200, 245, .28); }
+
+/* sidebar: plain line icons, active = white on a soft square */
+#side { background: rgba(255, 255, 255, .015); }
+.tab svg { stroke: currentColor; fill: none; opacity: 1; stroke-width: 1.6; }
+.tab.on svg { fill: none; }
+.tab { color: #6d747d; }
+.tab:hover { color: #c9ced4; background: transparent; }
+.tab.on { color: #fff; background: rgba(255, 255, 255, .07); }
+
+/* buttons: no borders, no glow, quiet hover */
+.icon { color: #8a919a; }
+.icon:hover { color: var(--text); background: var(--panel); }
+.chip, .chip:hover, .primary, #composer { border: 0 !important; }
+.chip { font-size: 13px; font-weight: 500; }
+.chip:hover { transform: none; }
+.primary { background: #e9edf1; color: #0e1013; font-weight: 600; }
+.primary:hover { background: #fff; }
+
+/* chat */
+.msg.mine .bubble { background: #22262c; color: #f2f3f5; border-radius: 16px 16px 4px 16px; }
+#composer { background: #181b1f; border-radius: 18px; }
+#composer:focus-within { background: #1c1f24; }
+code { background: rgba(255, 255, 255, .07); }
+pre, .bubble pre { background: #15181b !important; border: 0 !important; }
+
+/* options: a quiet numbered list, the row is the button */
+.olist { display: flex; flex-direction: column; margin-top: 6px; }
+.olist button { text-align: left; padding: 5px 10px; margin-left: -10px; border-radius: 8px; color: var(--text); }
+.olist button i { font-style: normal; color: var(--dim); margin-right: 8px; font-variant-numeric: tabular-nums; }
+.olist button:hover { background: var(--panel); }
+
+/* one voice button: red while dictating, accent wave while hands-free */
+#composer .mic { touch-action: none; user-select: none; -webkit-user-select: none; }
+#composer .mic.hf { color: var(--ice); background: rgba(140, 200, 245, .12); animation: hfpulse 1.6s ease-in-out infinite; }
+#composer .mic.rec { color: var(--alarm); }
