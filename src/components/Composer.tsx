@@ -176,7 +176,6 @@ export function Composer() {
     else go(v);
   };
   const sug = S.suggestions[S.mode];
-  const hold = useRef(0), held = useRef(false);
   return (
     <div id="composer">
       {att && (
@@ -200,12 +199,10 @@ export function Composer() {
           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); }
           else if (e.key === 'Tab' && !e.ctrlKey && !ref.current!.value && sug) { e.preventDefault(); ref.current!.value = sug; grow(); }
         }} />
-      <button className={'icon mic' + (rec ? ' ' + rec : '')}
-        title={HF.on ? 'Hands-free on · tap to stop' : rec === 'rec' ? 'Stop' : rec === 'busy' ? 'Recognizing' : 'Tap: dictate · hold: hands-free'}
-        onPointerDown={() => { held.current = false; hold.current = window.setTimeout(() => { held.current = true; handsFree(true); }, 500); }}
-        onPointerUp={() => clearTimeout(hold.current)} onPointerLeave={() => clearTimeout(hold.current)}
-        onContextMenu={e => e.preventDefault()}
-        onClick={() => { if (held.current) { held.current = false; return; } if (HF.on) handsFree(false); else mic(); }}>
+      <button className={'icon wave' + (HF.on ? ' hf' : '')} title={HF.on ? 'Voice mode on · tap to stop' : 'Voice mode: just talk, each phrase is sent'} onClick={() => handsFree()}>
+        <Icon n="wave" s={17} />
+      </button>
+      <button className={'icon mic' + (rec ? ' ' + rec : '')} title={rec === 'rec' ? 'Stop' : rec === 'busy' ? 'Recognizing' : 'Dictate'} onClick={mic}>
         <Icon n="mic" s={17} />
       </button>
     </div>
