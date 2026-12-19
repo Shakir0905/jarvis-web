@@ -911,8 +911,17 @@ export function hydrateLocal(root: ParentNode = document) {
       () => n < 5 ? setTimeout(() => go(n + 1), 4000 * (n + 1)) : img.replaceWith(document.createTextNode(img.alt)));
     go(0);
   });
+  root.querySelectorAll<HTMLElement>('.lhtml:not([data-l])').forEach(box => {
+    box.dataset.l = '1';
+    const f = box.querySelector('iframe')!;
+    const go = (n: number) => localUrl(box.dataset.p!).then(u => { f.src = u; },
+      () => n < 5 ? setTimeout(() => go(n + 1), 4000 * (n + 1)) : box.replaceWith(document.createTextNode(f.title)));
+    go(0);
+  });
 }
 document.addEventListener('click', e => {
+  const fs = (e.target as HTMLElement).closest?.('.lfs');
+  if (fs) { e.preventDefault(); fs.parentElement?.querySelector('iframe')?.requestFullscreen?.(); return; }
   const el = (e.target as HTMLElement).closest?.('img.limg, a.lfile') as HTMLElement | null;
   if (!el?.dataset.p) return;
   e.preventDefault();

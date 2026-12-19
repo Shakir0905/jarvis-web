@@ -16,6 +16,8 @@ function localRef(label: string, p: string) {
   let path = p; try { path = decodeURIComponent(p.replace(/&amp;/g, '&')); } catch { /* keep */ }
   const d = esc(path);
   if (IMG.test(path)) return `<img class="limg" data-p="${d}" alt="${label}" title="${label}">`;
+  // HTML (3D models, pages): live inside the chat in a sandboxed frame (opaque origin: no access to the app)
+  if (/\.html?$/i.test(path)) return `<span class="lhtml" data-p="${d}"><button class="lfs" title="Fullscreen">⤢</button><iframe sandbox="allow-scripts allow-pointer-lock" allow="fullscreen" title="${label}"></iframe></span>`;
   if (/\.pdf$/i.test(path)) return `<a class="lfile" data-p="${d}" href="#">${label}</a>`;
   return label;
 }
