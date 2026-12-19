@@ -538,7 +538,6 @@ code, pre { font-weight: 450; }
   --text: #ececef; --dim: #9198a1; --ice: #8cc8f5; --ice2: #6fb6ee; --alarm: #f07a55;
 }
 .haze { display: none; }
-#app { background: none; }
 *, *::before, *::after { text-shadow: none !important; }
 *:not(.popover):not(#effortpop):not(#limitspop):not(.trun):not(.glow) { box-shadow: none !important; }
 svg, .tab svg, .tab.on svg { filter: none !important; }
@@ -600,10 +599,6 @@ pre, .bubble pre { background: #15181b !important; border: 0 !important; }
 .msg .bubble h1, .msg .bubble h2, .msg .bubble h3 { text-wrap: balance; }
 
 /* work projects (KSO, Shelf, Yasner): the window breathes its own colour, a soft smooth gradient; own bubbles and the rail icon tinted too */
-.screen.s-project { background:
-  radial-gradient(70vw 55vh at 0% -8%, color-mix(in srgb, var(--acc) 17%, transparent), transparent 72%),
-  radial-gradient(55vw 45vh at 105% 108%, color-mix(in srgb, var(--acc) 11%, transparent), transparent 70%),
-  linear-gradient(180deg, color-mix(in srgb, var(--acc) 3%, transparent), transparent 40%); }
 .s-project .msg.mine .bubble { background: color-mix(in srgb, var(--acc) 20%, #1a1d21); }
 .s-project .olist button:hover, .s-project .seg button.on, .s-project .vseg button.on { color: var(--acc); }
 .tab.on { color: var(--acc); background: color-mix(in srgb, var(--acc) 13%, transparent); }
