@@ -636,3 +636,5 @@ header .hright { grid-column: 3; grid-row: 1; justify-self: end; margin-left: 0;
 .msg.bot { flex-direction: row; align-items: flex-end; gap: 4px; }
 .msg.bot > .bubble { min-width: 0; }
 .msg.bot .rq, .msg.mine .meta { flex: none; margin: 0; }
+img.limg { display: block; max-width: 100%; max-height: 70vh; margin: 6px 0; border-radius: 10px; cursor: zoom-in; min-height: 40px; background: rgba(127,127,127,.12); }
+img.limg[src] { min-height: 0; background: none; }

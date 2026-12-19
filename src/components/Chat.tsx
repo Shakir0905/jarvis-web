@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { S, chat, emit, fixText as remoteFix, replySendStatus, resend, sendReplyDraft, sendText, stopRequest, type Item } from '../store';
+import { S, chat, emit, hydrateLocal, fixText as remoteFix, replySendStatus, resend, sendReplyDraft, sendText, stopRequest, type Item } from '../store';
 import { inline, md, mdCached, type Block } from '../md';
 import { fix } from '../layout';
 import { Icon } from './Icon';
@@ -136,6 +136,7 @@ function Mine({ it, w, fresh }: { it: Item; w: boolean; fresh: boolean }) {
 }
 
 function Blocks({ blocks }: { blocks: Block[] }) {
+  useEffect(() => hydrateLocal());
   return <>{blocks.map((b, i) => 'html' in b
     ? <div key={i} className="blk" dangerouslySetInnerHTML={{ __html: b.html }} />
     : <ReplyCard key={b.reply.token} {...b.reply} />)}</>;

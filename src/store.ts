@@ -879,3 +879,38 @@ document.addEventListener('visibilitychange', () => {
 // running-job progress and cooking timers move without events
 setInterval(() => { if (viewOf() === 'Tasks' && T.data[S.mode]?.running?.length) emit(); }, 5000);
 setInterval(() => { if (S.mode === FOOD && S.cards.some(c => c.food?.cook?.end)) emit(); }, 1000);
+
+// ---------- local files linked in replies (any tab): images inline, PDFs in a new tab; blob URLs cached per path ----------
+const localUrls = new Map<string, Promise<string>>();
+let localBusy = 0; const localQ: (() => void)[] = [];
+export function localUrl(path: string): Promise<string> {
+  let u = localUrls.get(path);
+  if (!u) {
+    u = (async () => {
+      if (localBusy >= 3) await new Promise<void>(r => localQ.push(r));
+      localBusy++;
+      try {
+        const d = await wfRequest('wf_local', { path }, 90e3);
+        const bin = atob(d.b64), u8 = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        return URL.createObjectURL(new Blob([u8], { type: d.type }));
+      } finally { localBusy--; localQ.shift()?.(); }
+    })();
+    u.catch(() => localUrls.delete(path));
+    localUrls.set(path, u);
+  }
+  return u;
+}
+export function hydrateLocal(root: ParentNode = document) {
+  root.querySelectorAll<HTMLImageElement>('img.limg:not([data-l])').forEach(img => {
+    img.dataset.l = '1';
+    localUrl(img.dataset.p!).then(u => { img.src = u; }, () => { img.replaceWith(document.createTextNode(img.alt)); });
+  });
+}
+document.addEventListener('click', e => {
+  const el = (e.target as HTMLElement).closest?.('img.limg, a.lfile') as HTMLElement | null;
+  if (!el?.dataset.p) return;
+  e.preventDefault();
+  const w = window.open('', '_blank');
+  localUrl(el.dataset.p).then(u => { if (w) w.location.href = u; else window.open(u, '_blank'); }, () => w?.close());
+});

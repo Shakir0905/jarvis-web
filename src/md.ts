@@ -10,6 +10,16 @@ const GLYPH: Record<string, [string, string]> = {
 };
 export const glyphs = (h: string) => h.replace(/[✓✔✗✕✘▷▶↻＋]\uFE0F?/g, c => { const [k, d] = GLYPH[c[0]]; return `<svg class="gi gi-${k}" viewBox="0 0 24 24" aria-label="${c[0]}"><path d="${d}"/></svg>`; });
 
+// local files the bot links to: images load inline over the relay (wf_local), PDFs open on click
+const IMG = /\.(png|jpe?g|gif|webp)$/i;
+function localRef(label: string, p: string) {
+  let path = p; try { path = decodeURIComponent(p.replace(/&amp;/g, '&')); } catch { /* keep */ }
+  const d = esc(path);
+  if (IMG.test(path)) return `<img class="limg" data-p="${d}" alt="${label}" title="${label}">`;
+  if (/\.pdf$/i.test(path)) return `<a class="lfile" data-p="${d}" href="#">${label}</a>`;
+  return label;
+}
+
 export function inline(s: string) {
   return s.split(/(`[^`\n]+`)/).map(p => {
     if (p.length > 2 && p[0] === '`' && p.endsWith('`')) {
@@ -18,6 +28,8 @@ export function inline(s: string) {
     }
     return glyphs(esc(p))
       .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+      .replace(/\[((?:\\.|[^\]\n])+)\]\(((?:\/|~\/)[^)\s]+)\)/g, (_m, l: string, p: string) => localRef(l.replace(/\\(.)/g, '$1'), p))
+      .replace(/(^|[\s(])((?:~|\/home)\/[^\s<>"']+\.(?:png|jpe?g|gif|webp))(?![\w])/gi, (_m, pre: string, p: string) => pre + localRef(p.split('/').pop()!, p))
       .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
       .replace(/(?<!href=")(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"&])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
   }).join('');
