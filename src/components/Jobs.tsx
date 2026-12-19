@@ -1,3 +1,4 @@
+import { Icon } from './Icon';
 import { useState } from 'react';
 import { J, S, setView } from '../store';
 import type { Ev } from '../relay';
@@ -44,7 +45,7 @@ export function JobsPipeline() {
             </div>
             <div className="jm">
               {j.interview ? <em className="acc">{j.interview}</em> : j.stage ? <em className="acc">{j.stage}</em> : null}
-              {j.activity && <em className={j.activity === 'Failed' ? 'bad' : ''}>{j.activity === 'Failed' ? '✗ Failed' : j.activity}</em>}
+              {j.activity && <em className={j.activity === 'Failed' ? 'bad' : ''}>{j.activity === 'Failed' ? <><Icon n="x" s={12} /> Failed</> : j.activity}</em>}
               <em>{(j.applied || j.date || '').slice(0, 10)}</em>
             </div>
           </div>

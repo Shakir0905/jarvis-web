@@ -58,7 +58,7 @@ export function Food() {
           : rate ? <Banner icon="star" title="How was it?" sub={rate.name || ''} onClick={() => go({ p: 'cook' })} /> : null}
         {orders && orders.actions?.length > 0 && <Banner icon="seal" title={orders.value || 'Order'} sub={orders.sub || 'Waiting for yes'} onClick={() => go({ p: 'orders' })} />}
         <div className="ftiles">
-          {hidden.length > 0 && <button className="ftile fshow" title="Show hidden tiles" onClick={() => setHidden([])}><b>＋</b><em>{hidden.length} hidden</em></button>}
+          {hidden.length > 0 && <button className="ftile fshow" title="Show hidden tiles" onClick={() => setHidden([])}><b><Icon n="plus" s={18} /></b><em>{hidden.length} hidden</em></button>}
           <Tile title="Cook" icon="pan" sub={cook ? `Step ${(cook.i ?? 0) + 1}/${cook.n ?? 1}` : dishes.length ? `${dishes.length} dishes today` : 'Dishes of the day'} onClick={() => go({ p: 'cook' })} />
           <Tile title="Air fryer" icon="fan" sub={S.food.fryer || '7 programs'} onClick={() => go({ p: 'fryer' })} />
           <Tile title="Orders" icon="bag" sub={orders?.value || 'History'} onClick={() => go({ p: 'orders' })} />

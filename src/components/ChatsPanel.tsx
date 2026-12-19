@@ -1,3 +1,4 @@
+import { Icon } from './Icon';
 import { useState } from 'react';
 import { S, W, label, chatsPoll, replyOpen, type WorkChat } from '../store';
 import { ago } from '../code';
@@ -17,7 +18,7 @@ export function ProjectChats() {
     <section id="tp" className="pview">
       <div className="xh">
         <span className="ph">{label(S.mode)} · work chats</span><span className="grow" />
-        <button className="mini" title="Reload" onClick={() => chatsPoll(true)}>{W.busy ? '…' : '↻'}</button>
+        <button className="mini" title="Reload" onClick={() => chatsPoll(true)}>{W.busy ? '…' : <Icon n="reload" s={14} />}</button>
       </div>
       <div className="tbody">
         {!d && <div className="xnote">{W.error || 'Loading'}</div>}

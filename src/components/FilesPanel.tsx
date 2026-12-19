@@ -21,7 +21,7 @@ export function ProjectFiles() {
           ? <select id="xproot" value={ri} onChange={e => { X.rootIdx[S.mode] = +e.target.value; X.view = null; emit(); xLoad(X.tab); }}>
               {rs.map((r, i) => <option key={r} value={i}>{r}</option>)}</select>
           : rs.length ? <div className="xroot" title={rs[0]}>{rs[0]}</div> : null}
-        <button className="mini" title="Reload" onClick={() => xLoad(X.tab, true)}>↻</button>
+        <button className="mini" title="Reload" onClick={() => xLoad(X.tab, true)}><Icon n="reload" s={14} /></button>
       </div>
       <div className="xbody">
         <div className="xlist">

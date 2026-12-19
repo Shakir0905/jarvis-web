@@ -181,7 +181,7 @@ export function Composer() {
       {att && (
         <div className="patt">
           <img src={att.thumb} alt="" />
-          <button title="Remove" onClick={() => { const m = S.mode; setAtts(x => { const y = { ...x }; delete y[m]; return y; }); ref.current?.focus(); }}>✗</button>
+          <button title="Remove" onClick={() => { const m = S.mode; setAtts(x => { const y = { ...x }; delete y[m]; return y; }); ref.current?.focus(); }}><Icon n="x" s={14} /></button>
         </div>
       )}
       <textarea id="input" ref={ref} rows={1} placeholder={att ? 'Caption' : sug ? `${sug}  ·  Tab` : `Message ${label(S.mode)}`} spellCheck

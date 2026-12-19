@@ -1,3 +1,4 @@
+import { Icon } from './Icon';
 import { ReplyPanel } from './ReplyPanel';
 import { useEffect, useState } from 'react';
 import { S, cycleGroup, cycleTab, tabGroups, emit, escape, setView, settleTab, switchTo, tabList, useStore, viewOf } from '../store';
@@ -93,7 +94,7 @@ export function App() {
         <TabScreen />
       </main>
       <ReplyPanel />
-      {update && <button id="update" title="New version" onClick={() => location.reload()}>↻</button>}
+      {update && <button id="update" title="New version" onClick={() => location.reload()}><Icon n="reload" s={16} /></button>}
     </section>
   );
 }

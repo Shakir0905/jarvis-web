@@ -35,7 +35,7 @@ export function ReplyPanel() {
         <div className="wcav">{c.img ? <img src={c.img} alt="" /> : <span>{c.name.slice(0, 1).toUpperCase()}</span>}</div>
         <div className="rpt"><b>{c.name}</b><em>{label(R.chat.mode)} · {ago(c.at) === 'now' ? 'now' : ago(c.at) + ' ago'}{more ? ` · +${more}` : ''}</em></div>
         <button className="mini flip" title="Collapse" onClick={() => replyToggle(true)}><Icon n="left" s={16} /></button>
-        <button className="mini" title="Done" onClick={() => replyClose()}>✗</button>
+        <button className="mini" title="Done" onClick={() => replyClose()}><Icon n="x" s={14} /></button>
       </div>
       <div className="rpmsgs">
         {c.msgs.slice(-5).map(m => (
@@ -52,7 +52,7 @@ export function ReplyPanel() {
         <button className={'mini rpv' + (voice ? ' ' + voice : '')} title={voice === 'rec' ? 'Stop' : 'Voice'} onClick={mic} disabled={voice === 'busy'}>
           {voice === 'busy' ? '…' : <Icon n="mic" s={16} />}</button>
         <button className="rps" disabled={!R.token || R.busy || state === 'sending' || state === 'sent'} onClick={replySend} title="Send">
-          {state === 'sent' ? '✓' : state === 'sending' ? '…' : state === 'failed' ? '↻' : <Icon n="send" s={18} />}</button>
+          {state === 'sent' ? <Icon n="check" s={18} /> : state === 'sending' ? '…' : state === 'failed' ? <Icon n="reload" s={16} /> : <Icon n="send" s={18} />}</button>
       </div>
     </aside>
   );

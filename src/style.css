@@ -598,3 +598,10 @@ pre, .bubble pre { background: #15181b !important; border: 0 !important; }
 .msg .bubble li { margin: .2em 0; }
 .msg .bubble b, .msg .bubble strong { font-weight: 600; }
 .msg .bubble h1, .msg .bubble h2, .msg .bubble h3 { text-wrap: balance; }
+
+/* status glyphs as line icons, inline with text */
+.gi { display: inline-block; width: 1.05em; height: 1.05em; vertical-align: -.17em; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; margin: 0 .08em; }
+.gi-ok { color: var(--ice); } .gi-no { color: var(--alarm); }
+.gi-run { fill: currentColor; stroke-width: 1.4; width: .85em; height: .85em; vertical-align: -.06em; }
+.sym .ic, .vrun .ic { vertical-align: -1px; }
+.sym.bad { color: var(--alarm); }

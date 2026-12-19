@@ -43,7 +43,7 @@ function ViewSwitch({ views }: { views: string[] }) {
       {views.map(v => (
         <button key={v} role="tab" className={v === cur ? 'on' : ''} title={`${v} (Alt+${v[0]})`} onClick={() => setView(v)}>
           {v}
-          {v === 'Tasks' && c?.running ? <i className="vrun">▷ {c.running}</i> : null}
+          {v === 'Tasks' && c?.running ? <i className="vrun"><Icon n="play" s={10} fill /> {c.running}</i> : null}
           {v === 'Tasks' && c?.attention ? <i className="vneed">{c.attention}</i> : null}
         </button>
       ))}

@@ -1,13 +1,22 @@
 // Small markdown for bot replies -> escaped HTML blocks; reply-id fences become interactive reply cards.
 export const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
+// status glyphs in text (✓ ✗ ▷ ↻ ＋) drawn as crisp line icons instead of font characters
+const GLYPH: Record<string, [string, string]> = {
+  '✓': ['ok', 'M5 12.5l4.5 4.5L19 7.5'], '✔': ['ok', 'M5 12.5l4.5 4.5L19 7.5'],
+  '✗': ['no', 'M6 6l12 12M18 6L6 18'], '✕': ['no', 'M6 6l12 12M18 6L6 18'], '✘': ['no', 'M6 6l12 12M18 6L6 18'],
+  '▷': ['run', 'M8 5.5v13l10.5-6.5z'], '▶': ['run', 'M8 5.5v13l10.5-6.5z'],
+  '↻': ['re', 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7'], '＋': ['add', 'M12 5v14M5 12h14'],
+};
+export const glyphs = (h: string) => h.replace(/[✓✔✗✕✘▷▶↻＋]\uFE0F?/g, c => { const [k, d] = GLYPH[c[0]]; return `<svg class="gi gi-${k}" viewBox="0 0 24 24" aria-label="${c[0]}"><path d="${d}"/></svg>`; });
+
 export function inline(s: string) {
   return s.split(/(`[^`\n]+`)/).map(p => {
     if (p.length > 2 && p[0] === '`' && p.endsWith('`')) {
       const c = p.slice(1, -1);
       return `<code class="copy" data-copy="${esc(c)}" title="Copy">${esc(c)}</code>`;
     }
-    return esc(p)
+    return glyphs(esc(p))
       .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
       .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
       .replace(/(?<!href=")(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"&])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
