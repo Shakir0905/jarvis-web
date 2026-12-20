@@ -168,6 +168,8 @@ code { font-family: "JetBrains Mono Variable", ui-monospace, monospace; font-siz
 code.copy { cursor: copy; }
 code.copy:hover { background: rgba(94, 196, 255, .18); }
 code.flash { background: rgba(94, 196, 255, .4); }
+.msg .bubble { cursor: pointer; }
+.bubble.flash { opacity: .55; transition: opacity .15s; }
 .code { position: relative; margin: 6px 0; }
 .code pre { margin: 0; background: rgba(0, 0, 0, .35); border-radius: 10px; padding: 10px 12px; overflow-x: auto; font: 12.5px/1.45 ui-monospace, monospace; }
 .code .copybtn { position: absolute; right: 6px; top: 6px; }

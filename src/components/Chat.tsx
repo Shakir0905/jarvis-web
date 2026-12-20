@@ -55,7 +55,16 @@ export function Chat() {
 
   const onClick = (e: React.MouseEvent) => {
     const c = (e.target as HTMLElement).closest<HTMLElement>('[data-copy]');
-    if (c) navigator.clipboard.writeText(c.dataset.copy || '').then(() => flash(c));
+    if (c) { navigator.clipboard.writeText(c.dataset.copy || '').then(() => flash(c)); return; }
+    // click on a message copies it, like a tap in the iPhone app (links, media, buttons and selections keep their own behaviour)
+    const t = e.target as HTMLElement;
+    const b = t.closest<HTMLElement>('.msg:not(.draft) .bubble');
+    if (!b || t.closest('a, button, img, video, iframe, textarea, input, .code, .olist') || String(window.getSelection() || '')) return;
+    const clone = b.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll('.olist, .meta').forEach(n => n.remove());
+    b.appendChild(clone); clone.style.cssText = 'position:absolute;left:-9999px';
+    const txt = clone.innerText.trim(); clone.remove();
+    if (txt) navigator.clipboard.writeText(txt).then(() => flash(b));
   };
 
   return (
