@@ -663,3 +663,21 @@ video.lvid { display: block; max-width: min(100%, 720px); max-height: 70vh; marg
 @keyframes pinin { from { opacity: 0; transform: translateY(-12px); } }
 @keyframes pinout { to { opacity: 0; transform: translateY(-12px); } }
 @media (prefers-reduced-motion: reduce) { .pins, .pins.leaving { animation: none; } }
+/* Job Hunt funnel detail: weekly chart + status table */
+.fdet { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.fchart { background: var(--panel); border-radius: var(--r); padding: 10px 12px; }
+.fct { display: flex; justify-content: space-between; font-size: 12px; color: var(--dim); margin-bottom: 8px; }
+.fct span { display: flex; gap: 10px; }
+.fct i { font-style: normal; display: inline-flex; align-items: center; gap: 4px; }
+.fct i::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: currentColor; }
+.fct i.s0 { color: var(--acc); }
+.fct i.s1 { color: #b9a6ff; }
+.fbars { display: flex; align-items: flex-end; gap: 8px; height: 120px; }
+.fcol { flex: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; font-size: 11px; }
+.fcol b { font-weight: 500; }
+.fcol span { color: var(--dim); font-size: 10px; }
+.fstack { width: 100%; max-width: 34px; min-height: 0; display: flex; flex-direction: column-reverse; border-radius: 4px; overflow: hidden; }
+.fstack i.s0 { background: var(--acc); }
+.fstack i.s1 { background: #b9a6ff; }
+.ftab { font-size: 12px; }
+.ftab td:not(:first-child), .ftab th:not(:first-child) { text-align: right; }

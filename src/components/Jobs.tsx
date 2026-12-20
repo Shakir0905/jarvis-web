@@ -52,7 +52,39 @@ export function JobsPipeline() {
         ))}
         {J.list && !rows.length && <div className="xnote">Nothing at this stage</div>}
       </div>
-      {funnel.length > 0 && <><div className="psec"><span>Funnel</span></div><CardTiles cards={funnel} mode="jobs" /></>}
+      {funnel.length > 0 && <><div className="psec"><span>Funnel</span></div><CardTiles cards={funnel} mode="jobs" /><FunnelDetail card={funnel[0]} /></>}
+    </div>
+  );
+}
+
+// Funnel card detail (bot today.py _funnel): weekly applications chart (RU / Abroad stacked) + status table
+function FunnelDetail({ card }: { card: any }) {
+  const det: any[] = Array.isArray(card?.detail) ? card.detail : [];
+  const chart = det.find(d => d?.type === 'chart');
+  const table = det.find(d => d?.type === 'table');
+  const weeks: { label: string; values: number[] }[] = chart?.weeks || [];
+  const max = Math.max(1, ...weeks.map(w => w.values.reduce((a, b) => a + b, 0)));
+  return (
+    <div className="fdet">
+      {weeks.length > 0 && <div className="fchart">
+        <div className="fct">{chart.title}<span>{(chart.series || []).map((s: string, i: number) => <i key={s} className={'s' + i}>{s}</i>)}</span></div>
+        <div className="fbars">
+          {weeks.map(w => {
+            const tot = w.values.reduce((a, b) => a + b, 0);
+            return (
+              <div key={w.label} className="fcol" title={`${w.label}: ${w.values.join(' / ')}`}>
+                <b>{tot || ''}</b>
+                <div className="fstack" style={{ height: `${(tot / max) * 100}%` }}>
+                  {w.values.map((v, i) => v > 0 && <i key={i} className={'s' + i} style={{ flexGrow: v }} />)}
+                </div>
+                <span>{w.label}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>}
+      {table && <table className="ftab"><thead><tr>{table.header.map((h: string) => <th key={h}>{h}</th>)}</tr></thead>
+        <tbody>{table.rows.map((r: any[]) => <tr key={r[0]}>{r.map((c, i) => <td key={i}>{c}</td>)}</tr>)}</tbody></table>}
     </div>
   );
 }
