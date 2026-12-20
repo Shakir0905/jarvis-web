@@ -1,4 +1,6 @@
-import { S, sendText, type Card } from '../store';
+import { useEffect, useMemo, useState } from 'react';
+import { Icon, SFicon } from './Icon';
+import { S, pinned, sendText, type Card } from '../store';
 
 // The bot's cards for one tab (cards/<mode>.json + auto cards), drawn the way each screen wants them:
 // `full` = tiles with progress, lines and actions; `strip` = one compact line of key values above a chat.
@@ -47,5 +49,67 @@ export function CardStrip({ cards }: { cards: Card[] }) {
         </div>
       ))}
     </div>
+  );
+}
+
+export function ChatPins() {
+  const { cards, mode } = S;
+  const pins = useMemo(() => cards.filter(c => c.home === mode && pinned(c)), [cards, mode]);
+  const [last, setLast] = useState(pins);
+  const [id, setId] = useState<string>();
+  useEffect(() => {
+    if (pins.length) {
+      setLast(pins);
+      if (!pins.some(c => c.id === id)) setId(undefined);
+    } else if (last.length) {
+      const timer = setTimeout(() => { setLast([]); setId(undefined); }, 220);
+      return () => clearTimeout(timer);
+    }
+  }, [pins, id, last.length]);
+
+  const list = pins.length ? pins : last;
+  if (!list.length) return null;
+  const i = Math.max(0, list.findIndex(c => c.id === id));
+  const card = list[i];
+  return (
+    <div className={'pins' + (pins.length ? '' : ' leaving')} inert={!pins.length}>
+      <ChatPin key={card.id} card={card} />
+      {list.length > 1 && <button aria-label="Next pinned card" onClick={() => setId(list[(i + 1) % list.length].id)}>
+        {i + 1}/{list.length}
+      </button>}
+    </div>
+  );
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+function ChatPin({ card }: { card: Card }) {
+  const [open, setOpen] = useState(false);
+  const [now, setNow] = useState(Date.now);
+  const { eta, start } = card;
+  const timed = Number.isFinite(eta) && eta > 0 && eta < 64092211200;
+  useEffect(() => {
+    if (!timed) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [timed]);
+  const left = eta - now / 1000;
+  const sec = Math.abs(Math.ceil(left));
+  const progress = timed && start > 0 && start < eta ? 1 - left / (eta - start) : card.progress;
+  const lines = Array.isArray(card.lines) ? card.lines.filter(Boolean) : [];
+  const icon = card.id === 'korzina-delivery' ? 'truck' : SFicon(card.icon, 'pin');
+  return (
+    <button className="pin" disabled={!lines.length} aria-expanded={lines.length ? open : undefined} onClick={() => setOpen(!open)}>
+      <span className="pinrow">
+        <Icon n={icon} s={18} />
+        <b>{txt(card.value ?? card.title)}</b>
+        {card.sub && <span>{txt(card.sub)}</span>}
+        {timed && <time className={left < 0 ? 'late' : ''}>{left < 0 && '+'}{pad(Math.floor(sec / 60))}:{pad(sec % 60)}</time>}
+        {!!lines.length && <Icon n={open ? 'up' : 'down'} s={13} />}
+      </span>
+      {open && !!lines.length && <span className="pinlines">{lines.map(txt).join('\n')}</span>}
+      {Number.isFinite(progress) && <span className="cprog"><i style={{ width: `${Math.max(0, Math.min(1, progress)) * 100}%` }} /></span>}
+    </button>
   );
 }

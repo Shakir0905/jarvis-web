@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { S, chat, emit, hydrateLocal, fixText as remoteFix, replySendStatus, resend, sendReplyDraft, sendText, stopRequest, type Item } from '../store';
 import { inline, md, mdCached, type Block } from '../md';
 import { fix } from '../layout';
+import { ChatPins } from './Cards';
 import { Icon } from './Icon';
 
 const nearBottom = (el: HTMLElement) => el.scrollHeight - el.scrollTop - el.clientHeight < 120;
@@ -59,6 +60,7 @@ export function Chat() {
 
   return (
     <div id="chat" ref={box} onScroll={e => { const el = e.currentTarget; stick.current = nearBottom(el); kept[mode] = stick.current ? null : el.scrollTop; }} onClick={onClick}>
+      <ChatPins />
       {items.map((it, i) => <Msg key={it.id + ":" + i} it={it} last={i === items.length - 1} fresh={it.mine && i >= items.length - 2 && !shown.has(it.text)} />)}
       {drafts.map(([id, d]) => (
         <div key={'d' + id} className="msg bot draft"><div className="bubble"><Blocks blocks={md(d.text)} /><span className="caret" /></div></div>

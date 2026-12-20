@@ -3,6 +3,7 @@ const P: Record<string, string> = {
   pan: 'M3 11h13a0 0 0 0 1 0 0 6.5 6.5 0 0 1-13 0zM16 12.5h5M7 7c0-1 1-1.5 1-3M11 7c0-1 1-1.5 1-3',
   fan: 'M12 12m-2 0a2 2 0 1 0 4 0 2 2 0 1 0-4 0M12 10c-1-3 0-7 3-7 2 0 2 3-1 6M14 12c3-1 7 0 7 3 0 2-3 2-6-1M12 14c1 3 0 7-3 7-2 0-2-3 1-6M10 12c-3 1-7 0-7-3 0-2 3-2 6 1',
   bag: 'M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2',
+  pin: 'M15 3l6 6-3 1-4 5v4l-9-9h4l5-4zM10 14l-7 7',
   truck: 'M2 6h11v10H2zM13 10h4l4 4v2h-8M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4M17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4',
   cart: 'M3 4h2l2.5 11h10L20 7H6.5M9 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2M17 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2',
   chart: 'M5 20V11M12 20V5M19 20v-6M3 20h18',
@@ -42,7 +43,7 @@ const SF: [RegExp, string][] = [
   [/takeout|fries/, 'fries'], [/cake|bread/, 'bread'], [/cup|mug|porridge/, 'cup'], [/snow/, 'snow'], [/cart/, 'cart'],
   [/bag/, 'bag'], [/truck|box/, 'truck'], [/chart/, 'chart'], [/star/, 'star'], [/seal|check/, 'seal'], [/leaf|carrot/, 'sparkles'],
 ];
-export const SFicon = (name?: string) => (name && SF.find(([re]) => re.test(name))?.[1]) || 'fork';
+export const SFicon = (name?: string, fallback = 'fork') => (name && SF.find(([re]) => re.test(name))?.[1]) || fallback;
 
 export function Icon({ n, s = 16, fill = false }: { n: string; s?: number; fill?: boolean }) {
   return (

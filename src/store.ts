@@ -12,14 +12,15 @@ export type Waiting = { mode: string; at: number; acked: boolean; tries: number;
 export type Card = Record<string, any>;
 
 export const FOOD = 'korzina';
-const cardTab = (home: unknown) => typeof home === 'string' && !!TABS[home]?.cards;
+export const pinned = (c: Card) => c.pin ?? (c.home === FOOD && c.id === 'korzina-delivery');
+const keepCard = (c: Card) => typeof c.home === 'string' && (TABS[c.home]?.cards || pinned(c));
 
 export const S = {
   pairing: LS.get<Pairing | null>('pairing', null),
   pairError: '',
   sessions: LS.get<Session[]>('sessions', []),
   mode: LS.get<string>('lastSession', 'bot'),
-  cards: (LS.get<Card[]>('cards', []) || []).filter(c => cardTab(c.home)),   // tabs with cards in the registry
+  cards: (LS.get<Card[]>('cards', []) || []).filter(keepCard),
   cardsRevision: LS.get('cardsRevision', 0),
   limits: LS.get<Record<string, any>>('limits', {}),
   gptLimits: LS.get<Record<string, any>>('gptLimits', {}),
@@ -183,13 +184,12 @@ function onEvent(e: Ev) {
       break;
     }
     case 'today': {
-      // the bot's card payload: only tabs whose registry entry has `cards` read theirs (Food, Finance, Jobs, Flat)
       const text = assemble(e);
       if (text == null || (e.schema ?? 1) !== 1) break;
       const rev = e.revision || 0;
       if (rev && rev < S.cardsRevision) break;
       try {
-        S.cards = (JSON.parse(text) as Card[]).filter(c => cardTab(c.home));
+        S.cards = (JSON.parse(text) as Card[]).filter(keepCard);
         S.cardsRevision = rev;
         LS.set('cards', S.cards); LS.set('cardsRevision', rev);
       } catch {}
@@ -388,7 +388,7 @@ export function switchTo(m: string) {
   switchTimer = window.setTimeout(() => {
     const d = tabDef(S.mode);
     if (d.chat) relay?.send('switch', { mode: S.mode, layoutSchema: 1 });
-    if (d.cards && Date.now() - cardsAt > 60e3) requestCards();
+    if ((d.cards || d.chat) && Date.now() - cardsAt > 60e3) requestCards();
     tasksTick();
   }, 600);
 }
