@@ -641,6 +641,7 @@ header .hright { grid-column: 3; grid-row: 1; justify-self: end; margin-left: 0;
 .msg.bot .rq, .msg.mine .meta { flex: none; margin: 0; }
 img.limg { display: block; max-width: 100%; max-height: 70vh; margin: 6px 0; border-radius: 10px; cursor: zoom-in; min-height: 40px; background: rgba(127,127,127,.12); }
 img.limg[src] { min-height: 0; background: none; }
+video.lvid { display: block; max-width: min(100%, 720px); max-height: 70vh; margin: 6px 0; border-radius: 10px; background: rgba(127,127,127,.12); min-height: 120px; }
 .lhtml { position: relative; display: block; margin: 6px 0; }
 .lhtml iframe { display: block; width: 100%; height: 60vh; min-height: 320px; border: 0; border-radius: 10px; background: #111; }
 .lhtml .lfs { position: absolute; top: 8px; right: 8px; z-index: 1; border: 0; border-radius: 8px; padding: 4px 8px; background: rgba(0,0,0,.55); color: #fff; cursor: pointer; font-size: 16px; }

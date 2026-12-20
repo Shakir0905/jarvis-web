@@ -18,6 +18,7 @@ function localRef(label: string, p: string) {
   if (IMG.test(path)) return `<img class="limg" data-p="${d}" alt="${label}" title="${label}">`;
   // HTML (3D models, pages): live inside the chat in a sandboxed frame (opaque origin: no access to the app)
   if (/\.html?$/i.test(path)) return `<span class="lhtml" data-p="${d}"><button class="lfs" title="Fullscreen">⤢</button><iframe sandbox="allow-scripts allow-pointer-lock" allow="fullscreen" title="${label}"></iframe></span>`;
+  if (/\.(mp4|m4v|mov|webm)$/i.test(path)) return `<video class="lvid" data-p="${d}" controls playsinline preload="metadata" title="${label}"></video>`;
   if (/\.pdf$/i.test(path)) return `<a class="lfile" data-p="${d}" href="#">${label}</a>`;
   return label;
 }
@@ -31,7 +32,7 @@ export function inline(s: string) {
     return glyphs(esc(p))
       .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
       .replace(/\[((?:\\.|[^\]\n])+)\]\(((?:\/|~\/)[^)\s]+)\)/g, (_m, l: string, p: string) => localRef(l.replace(/\\(.)/g, '$1'), p))
-      .replace(/(^|[\s(])((?:~|\/home)\/[^\s<>"']+\.(?:png|jpe?g|gif|webp))(?![\w])/gi, (_m, pre: string, p: string) => pre + localRef(p.split('/').pop()!, p))
+      .replace(/(^|[\s(])((?:~|\/home)\/[^\s<>"']+\.(?:png|jpe?g|gif|webp|mp4|m4v|mov|webm))(?![\w])/gi, (_m, pre: string, p: string) => pre + localRef(p.split('/').pop()!, p))
       .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
       .replace(/(?<!href=")(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"&])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
   }).join('');

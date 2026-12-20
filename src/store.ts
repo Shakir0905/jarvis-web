@@ -889,8 +889,9 @@ export function localUrl(path: string): Promise<string> {
       if (localBusy >= 3) await new Promise<void>(r => localQ.push(r));
       localBusy++;
       try {
+        await relay?.directReady();
         const id = crypto.randomUUID().toUpperCase();
-        const d = await wfRequest('wf_local', { path }, 25e3, id);
+        const d = await wfRequest('wf_local', { path }, /\.(mp4|m4v|mov|webm)$/i.test(path) ? 90e3 : 25e3, id);
         if (!/^https:\/\//.test(d.url || '')) throw new Error('Bad attachment');
         const r = await fetch(d.url, { cache: 'no-store' });
         if (!r.ok) throw new Error('Download failed');
@@ -909,6 +910,12 @@ export function hydrateLocal(root: ParentNode = document) {
     img.dataset.l = '1';
     const go = (n: number) => localUrl(img.dataset.p!).then(u => { img.src = u; },
       () => n < 5 ? setTimeout(() => go(n + 1), 4000 * (n + 1)) : img.replaceWith(document.createTextNode(img.alt)));
+    go(0);
+  });
+  root.querySelectorAll<HTMLVideoElement>('video.lvid:not([data-l])').forEach(v => {
+    v.dataset.l = '1';
+    const go = (n: number) => localUrl(v.dataset.p!).then(u => { v.src = u; },
+      () => n < 5 ? setTimeout(() => go(n + 1), 4000 * (n + 1)) : v.replaceWith(document.createTextNode(v.title)));
     go(0);
   });
   root.querySelectorAll<HTMLElement>('.lhtml:not([data-l])').forEach(box => {

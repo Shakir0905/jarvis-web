@@ -28,6 +28,10 @@ export class Relay {
     this.wsUrl = url; LS.set('directURL', url);
     this.ws?.close(); this.ws = null; this.direct();
   }
+  // replies to a request go to the open direct sockets; ntfy is often throttled, so wait for ours first
+  async directReady(ms = 10e3) {
+    for (const end = Date.now() + ms; this.wsUrl && this.ws?.readyState !== WebSocket.OPEN && Date.now() < end;) await sleep(200);
+  }
   direct(delay = 1) {
     if (!this.wsUrl || this.ws || this.ctrl.signal.aborted) return;
     const ws = new WebSocket(this.wsUrl);

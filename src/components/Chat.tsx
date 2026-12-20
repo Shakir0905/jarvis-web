@@ -70,20 +70,25 @@ export function Chat() {
   );
 }
 
-// options come as buttons: the trailing numbered list in the text would repeat them
-function noList(t: string) {
-  const ls = t.trimEnd().split('\n'); let j = ls.length;
-  while (j && (!ls[j - 1].trim() || /^\s*\d+[.)]\s+\S/.test(ls[j - 1]))) j--;
-  return j && j < ls.length ? ls.slice(0, j).join('\n') : t;
+// the numbered choice list near the end of a reply (a short tail like "Рекомендую 2" may follow): [start, end)
+const NUM = /^\s*\d+[.)]\s+\S/;
+function lastList(t: string) {
+  const ls = t.trimEnd().split('\n'); let e = ls.length, tail = 0;
+  while (e && !NUM.test(ls[e - 1])) { if (ls[e - 1].trim() && ++tail > 2) return null; e--; }
+  let b = e; while (b && NUM.test(ls[b - 1])) b--;
+  return e - b >= 2 ? { ls, b, e } : null;
 }
 
-// a trailing numbered list right after a question is a choice even when the bot sent no options event
+// options come as buttons: the numbered list in the text would repeat them
+function noList(t: string) {
+  const r = lastList(t); if (!r) return t;
+  return [...r.ls.slice(0, r.b), ...r.ls.slice(r.e)].join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+// a numbered list right after a question is a choice even when the bot sent no options event
 function parseOpts(t: string) {
-  const ls = t.trimEnd().split('\n'); let j = ls.length;
-  const got: string[] = [];
-  while (j && /^\s*\d+[.)]\s+\S/.test(ls[j - 1])) got.unshift(ls[--j].replace(/^\s*\d+[.)]\s+/, '').replace(/\*\*/g, '').trim());
-  if (got.length < 2 || !ls.slice(Math.max(0, j - 3), j).some(l => l.includes('?'))) return undefined;
-  return got.map(x => ({ title: x, reply: x }));
+  const r = lastList(t); if (!r || !r.ls.slice(Math.max(0, r.b - 3), r.b).some(l => l.includes('?'))) return undefined;
+  return r.ls.slice(r.b, r.e).map(x => x.replace(/^\s*\d+[.)]\s+/, '').replace(/\*\*/g, '').trim()).map(x => ({ title: x, reply: x }));
 }
 
 const optKind = (t: string) => /^(да|yes|ok|ок|отлично|работает|нравится|go)\b/i.test(t) ? 'yes' : /^(нет|no|отмена|cancel|stop|не )/i.test(t) ? 'no' : '';
