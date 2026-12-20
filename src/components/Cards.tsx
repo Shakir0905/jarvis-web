@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Icon, SFicon } from './Icon';
-import { S, pinned, sendText, type Card } from '../store';
+import { S, foodAct, pinned, sendText, type Card } from '../store';
 
 // The bot's cards for one tab (cards/<mode>.json + auto cards), drawn the way each screen wants them:
 // `full` = tiles with progress, lines and actions; `strip` = one compact line of key values above a chat.
@@ -85,6 +85,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 
 function ChatPin({ card }: { card: Card }) {
   const [open, setOpen] = useState(false);
+  const [gone, setGone] = useState('');
   const [now, setNow] = useState(Date.now);
   const { eta, start } = card;
   const timed = Number.isFinite(eta) && eta > 0 && eta < 64092211200;
@@ -99,8 +100,12 @@ function ChatPin({ card }: { card: Card }) {
   const progress = timed && start > 0 && start < eta ? 1 - left / (eta - start) : card.progress;
   const lines = Array.isArray(card.lines) ? card.lines.filter(Boolean) : [];
   const icon = card.id === 'korzina-delivery' ? 'truck' : SFicon(card.icon, 'pin');
+  // finished delivery: a tap means "seen", the bot drops the card (card.dismiss = food action)
+  const dismiss = typeof card.dismiss === 'string' ? card.dismiss : '';
+  if (dismiss && gone === card.sub) return null;
+  const tap = () => { if (dismiss) { setGone(card.sub); foodAct(dismiss); } else setOpen(!open); };
   return (
-    <button className="pin" disabled={!lines.length} aria-expanded={lines.length ? open : undefined} onClick={() => setOpen(!open)}>
+    <button className="pin" disabled={!lines.length && !dismiss} aria-expanded={lines.length ? open : undefined} onClick={tap}>
       <span className="pinrow">
         <Icon n={icon} s={18} />
         <b>{txt(card.value ?? card.title)}</b>
