@@ -59,7 +59,11 @@ export const useStore = () => useSyncExternalStore(subscribe, () => version);
 export let relay: Relay | null = null;
 const chats: Record<string, Item[]> = {};
 export const chat = (m: string) => (chats[m] ??= LS.get<Item[]>('chat.' + m, []));
-const saveChat = (m: string) => LS.set('chat.' + m, chat(m).slice(-80));
+export const chatRevision: Record<string, number> = {};
+function saveChat(m: string) {
+  chatRevision[m] = (chatRevision[m] || 0) + 1;
+  LS.set('chat.' + m, chat(m).slice(-80));
+}
 const saveWaiting = () => LS.set('waiting', S.waiting);
 export const label = (m: string) => S.sessions.find(s => s.mode === m)?.label || tabDef(m).label || (m === FOOD ? 'Food' : m);
 // sidebar order: by type (TAB_GROUPS), unknown sessions at the end; one list per group for the sidebar
@@ -890,50 +894,71 @@ setInterval(() => { if (S.mode === FOOD && S.cards.some(c => c.food?.cook?.end))
 
 // ---------- local files linked in replies (any tab): images inline, PDFs in a new tab; blob URLs cached per path ----------
 const localUrls = new Map<string, Promise<string>>();
+const localUsers = new Map<string, number>();
+const expiry = new Map<string, number>();
+function expireLocal(path: string) {
+  clearTimeout(expiry.get(path));
+  if (localUsers.has(path)) return;
+  expiry.set(path, window.setTimeout(() => {
+    expiry.delete(path);
+    localUrls.get(path)?.then(url => URL.revokeObjectURL(url), () => {});
+    localUrls.delete(path);
+  }, 60e3));
+}
 let localBusy = 0; const localQ: (() => void)[] = [];
 export function localUrl(path: string): Promise<string> {
   let u = localUrls.get(path);
   if (!u) {
+    const pairing = S.pairing;
     u = (async () => {
       if (localBusy >= 3) await new Promise<void>(r => localQ.push(r));
       localBusy++;
       try {
         await relay?.directReady();
+        if (!pairing || pairing !== S.pairing) throw new Error('Offline');
         const id = crypto.randomUUID().toUpperCase();
         const d = await wfRequest('wf_local', { path }, /\.(mp4|m4v|mov|webm)$/i.test(path) ? 90e3 : 25e3, id);
         if (!/^https:\/\//.test(d.url || '')) throw new Error('Bad attachment');
         const r = await fetch(d.url, { cache: 'no-store' });
         if (!r.ok) throw new Error('Download failed');
-        const box = await Box.make(S.pairing!.key);
+        const box = await Box.make(pairing.key);
         const u8 = await box.decrypt(new Uint8Array(await r.arrayBuffer()), new TextEncoder().encode('local:' + id));
         return URL.createObjectURL(new Blob([u8 as BlobPart], { type: d.type }));
       } finally { localBusy--; localQ.shift()?.(); }
     })();
-    u.catch(() => localUrls.delete(path));
+    u.then(() => expireLocal(path), () => localUrls.delete(path));
     localUrls.set(path, u);
   }
+  if (expiry.has(path)) expireLocal(path);
   return u;
 }
-export function hydrateLocal(root: ParentNode = document) {
-  root.querySelectorAll<HTMLImageElement>('img.limg:not([data-l])').forEach(img => {
-    img.dataset.l = '1';
-    const go = (n: number) => localUrl(img.dataset.p!).then(u => { img.src = u; },
-      () => n < 5 ? setTimeout(() => go(n + 1), 4000 * (n + 1)) : img.replaceWith(document.createTextNode(img.alt)));
+export function hydrateLocal(root: ParentNode) {
+  const cleanups: (() => void)[] = [];
+  root.querySelectorAll<HTMLElement>('img.limg, video.lvid, .lhtml').forEach(el => {
+    const path = el.dataset.p!;
+    const media = el.querySelector('iframe') || el as HTMLImageElement | HTMLVideoElement;
+    localUsers.set(path, (localUsers.get(path) || 0) + 1);
+    clearTimeout(expiry.get(path));
+    expiry.delete(path);
+    let timer = 0, active = true;
+    const go = (n: number) => {
+      if (!active) return;
+      localUrl(path).then(url => { if (active) media.src = url; }, () => {
+        if (!active) return;
+        if (n < 5) timer = window.setTimeout(() => go(n + 1), 4000 * (n + 1));
+        else el.replaceWith(document.createTextNode(media instanceof HTMLImageElement ? media.alt : media.title));
+      });
+    };
     go(0);
+    cleanups.push(() => {
+      active = false;
+      clearTimeout(timer);
+      const left = localUsers.get(path)! - 1;
+      if (left) localUsers.set(path, left);
+      else { localUsers.delete(path); expireLocal(path); }
+    });
   });
-  root.querySelectorAll<HTMLVideoElement>('video.lvid:not([data-l])').forEach(v => {
-    v.dataset.l = '1';
-    const go = (n: number) => localUrl(v.dataset.p!).then(u => { v.src = u; },
-      () => n < 5 ? setTimeout(() => go(n + 1), 4000 * (n + 1)) : v.replaceWith(document.createTextNode(v.title)));
-    go(0);
-  });
-  root.querySelectorAll<HTMLElement>('.lhtml:not([data-l])').forEach(box => {
-    box.dataset.l = '1';
-    const f = box.querySelector('iframe')!;
-    const go = (n: number) => localUrl(box.dataset.p!).then(u => { f.src = u; },
-      () => n < 5 ? setTimeout(() => go(n + 1), 4000 * (n + 1)) : box.replaceWith(document.createTextNode(f.title)));
-    go(0);
-  });
+  return () => cleanups.forEach(cleanup => cleanup());
 }
 document.addEventListener('click', e => {
   const fs = (e.target as HTMLElement).closest?.('.lfs');
