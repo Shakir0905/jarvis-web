@@ -201,7 +201,7 @@ th { color: var(--dim); font-weight: 500; }
 #composer { flex: none; display: flex; max-width: 900px; width: 100%; margin: 0 auto 14px;
   background: var(--panel); border-radius: 14px; padding: 6px 14px; border: 1px solid var(--line); }
 #composer:focus-within { border-color: color-mix(in srgb, var(--acc) 35%, transparent); box-shadow: 0 0 24px rgba(94, 196, 255, .08); }
-#input { scrollbar-width: none; flex: 1; background: none; border: 0; outline: none; resize: none; padding: 6px 0; max-height: 240px; line-height: 1.45; }
+#input { min-width: 0; scrollbar-width: none; flex: 1; background: none; border: 0; outline: none; resize: none; padding: 6px 0; max-height: 240px; line-height: 1.45; }
 #input::placeholder { color: var(--dim); opacity: .7; }
 #composer { align-items: flex-end; gap: 10px; }
 .patt { position: relative; flex: none; margin: 4px 0; }
@@ -283,7 +283,7 @@ th { color: var(--dim); font-weight: 500; }
 @media (max-width: 760px) {
   #xp.wide .xlist { display: none; }
   .vseg button { padding: 3px 7px; }
-  #side { width: 112px; }
+  #side { width: 64px; }
   main { padding: 0 10px; }
 }
 
@@ -681,3 +681,23 @@ video.lvid { display: block; max-width: min(100%, 720px); max-height: 70vh; marg
 .fstack i.s1 { background: #b9a6ff; }
 .ftab { font-size: 12px; }
 .ftab td:not(:first-child), .ftab th:not(:first-child) { text-align: right; }
+
+
+/* Keep the composer inside the visible viewport when the iOS keyboard opens. */
+@media (pointer: coarse) {
+  #root { position: fixed; inset: 0 0 auto; height: 100dvh; }
+  #input, .rcard .redit { font-size: 16px; }
+  #composer { margin-bottom: max(14px, env(safe-area-inset-bottom)); }
+}
+@container (max-width: 420px) {
+  header #bolt span { display: none; }
+  header .vseg button { padding-inline: 4px; }
+  header #title { max-width: 25cqw; overflow: hidden; text-overflow: ellipsis; }
+  header #title .sub { margin: 0; }
+}
+@media (max-width: 480px) {
+  header { left: 10px; right: 10px; gap: 5px; }
+  header:has(.vseg) { grid-template-columns: minmax(0, 1fr) auto auto; }
+  header .vseg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  #input { max-height: min(240px, 30dvh); }
+}

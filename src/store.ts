@@ -774,6 +774,10 @@ export function tasksTick() {
   if (Date.now() - (T.at[S.mode] || 0) > 9e3) tasksPoll();
   T.timer = window.setTimeout(tasksTick, 10e3);
 }
+export function working(mode: string) {
+  return !!T.counts[mode]?.running || Object.values(S.waiting).some(w => w.mode === mode)
+    || Object.values(S.drafts).some(d => d.mode === mode);
+}
 // header spinner: the tab's session is answering, or jobs it started still run (unit names for the tooltip)
 export function workOf(m = S.mode): string[] {
   const out = Object.values(S.waiting).some(w => w.mode === m) || Object.values(S.drafts).some(d => d.mode === m) ? ['Answering'] : [];
