@@ -25,7 +25,7 @@ const voices = new Set<Voice>();
 
 // Space: a recording field stops and sends; else the focused empty field starts; focus outside any field = the primary one
 window.addEventListener('keydown', e => {
-  if (e.code !== 'Space' || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
+  if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.code !== 'Space' || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
   const all = [...voices], t = e.target as HTMLElement;
   let v = all.find(x => x.recording());
   if (v) { e.preventDefault(); e.stopImmediatePropagation(); v.toggle(true); return; }
@@ -49,11 +49,23 @@ export function useVoice(ref: { current: Field | null }, hooks: VoiceHooks, prim
   const busy = useRef(false);
   const toggle = async (send = false) => {
     if (busy.current) return;
-    if (rec.current) { sendAfter.current = send; rec.current.stop(); return; }
+    if (rec.current) {
+      if (rec.current.state !== 'inactive') { sendAfter.current = send; rec.current.stop(); }
+      return;
+    }
+    const field = ref.current;
+    if (!field) return;
+    busy.current = true;
     sendAfter.current = false;
     let stream: MediaStream;
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return; }
-    const r = new MediaRecorder(stream, MIME ? { mimeType: MIME } : undefined);
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch { return; }
+    finally { busy.current = false; }
+    const release = () => stream.getTracks().forEach(t => t.stop());
+    if (ref.current !== field) { release(); return; }
+    let r: MediaRecorder;
+    try { r = new MediaRecorder(stream, MIME ? { mimeType: MIME } : undefined); }
+    catch { release(); return; }
     const parts: Blob[] = [], ext = extOf(r.mimeType);
     let inFlight = false, ok = !!STT, done = false;
     h.current.onStart?.();
@@ -66,7 +78,7 @@ export function useVoice(ref: { current: Field | null }, hooks: VoiceHooks, prim
     };
     r.onstop = async () => {
       done = true;
-      stream.getTracks().forEach(t => t.stop());
+      release();
       rec.current = null;
       if (!parts.length) { setState(''); return; }
       busy.current = true; setState('busy');
@@ -77,15 +89,15 @@ export function useVoice(ref: { current: Field | null }, hooks: VoiceHooks, prim
       busy.current = false; setState('');
       h.current.onDone(t || '', sendAfter.current);
     };
+    try { r.start(STT ? 1000 : undefined); } catch { release(); return; }
     rec.current = r;
-    r.start(STT ? 1000 : undefined);
     setState('rec');
   };
   const tg = useRef(toggle); tg.current = toggle;
   useEffect(() => {
     const v: Voice = { el: () => ref.current, toggle: s => { tg.current(s); }, recording: () => !!rec.current, primary };
     voices.add(v);
-    return () => { voices.delete(v); rec.current?.stop(); };
+    return () => { voices.delete(v); if (rec.current?.state === 'recording') rec.current.stop(); };
   }, []);
   return { state, toggle };
 }
@@ -145,26 +157,29 @@ function say(text: string) {
 function hush() { sayQ.length = 0; cur?.pause(); if ('speechSynthesis' in window) speechSynthesis.cancel(); }
 
 let hfStop: (() => void) | null = null;
+let hfRequest = 0;
 export async function handsFree(on = !HF.on) {
+  const request = ++hfRequest, pairing = S.pairing;
   if (!on) { hfStop?.(); return; }
   if (HF.on) { HF.mode = hfMode = S.mode; emit(); return; }
   let stream: MediaStream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch { return; }
+  if (request !== hfRequest || !pairing || pairing !== S.pairing) { stream.getTracks().forEach(t => t.stop()); return; }
   // the level is measured in the audio thread (ScriptProcessor), not a page timer: works with the window in the background or minimized
   const ctx = new AudioContext(), sp = ctx.createScriptProcessor(2048, 1, 1);
   ctx.createMediaStreamSource(stream).connect(sp); sp.connect(ctx.destination);  // output stays silent
   const step = 2048 / ctx.sampleRate * 1000;
   let r: MediaRecorder | null = null, parts: Blob[] = [], speech = false, quiet = 0, segStart = 0, floor = 0.005, alive = true;
   const begin = () => {
-    parts = []; speech = false; quiet = 0; segStart = performance.now();
+    const segment: Blob[] = parts = []; speech = false; quiet = 0; segStart = performance.now();
     r = new MediaRecorder(stream, MIME ? { mimeType: MIME } : undefined);
-    r.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
+    r.ondataavailable = e => { if (e.data.size) segment.push(e.data); };
     r.start();
   };
   // a phrase cut mid-thought (whisper ends it with "...") waits for the next one and goes out joined with it
   const DOTS = /\s*(\.\.\.|…)$/;
   let pend = '', pendTimer = 0;
-  const go = (t: string, mode: string) => { if (!junk(t)) { HF.heard = t; hfMode = mode; emit(); sendText(t, mode); } };
+  const go = (t: string, mode: string) => { if (pairing === S.pairing && !junk(t)) { HF.heard = t; hfMode = mode; emit(); sendText(t, mode); } };
   const push = (t: string, mode: string) => {
     clearTimeout(pendTimer);
     t = [pend.replace(DOTS, ''), t].filter(Boolean).join(' '); pend = '';
@@ -172,10 +187,10 @@ export async function handsFree(on = !HF.on) {
     go(t, mode);
   };
   const cut = (keep: boolean) => {
-    const rr = r!, ext = extOf(rr.mimeType), mode = HF.mode;
+    const rr = r!, segment = parts, ext = extOf(rr.mimeType), mode = HF.mode;
     rr.onstop = async () => {
-      if (!keep || !parts.length) return;
-      const blob = new Blob(parts, { type: rr.mimeType });
+      if (pairing !== S.pairing || !keep || !segment.length) return;
+      const blob = new Blob(segment, { type: rr.mimeType });
       let t = '';
       if (STT) try { t = await direct(blob, ext, false); } catch {}
       if (!t) try { t = (await transcribe(new Uint8Array(await blob.arrayBuffer()), ext)).trim(); } catch {}
@@ -198,10 +213,13 @@ export async function handsFree(on = !HF.on) {
     if (speech && now - segStart > 60e3) cut(true);         // one phrase at most a minute
     else if (!speech && now - segStart > 8e3) cut(false);   // drop long silence, keep the buffer small
   };
-  begin();
+  try { begin(); } catch {
+    sp.disconnect(); ctx.close(); stream.getTracks().forEach(t => t.stop()); return;
+  }
   HF.on = true; HF.heard = ''; HF.mode = hfMode = S.mode; emit();
   replyHook.fn = (m, text) => { if (m === hfMode) say(text); };
   hfStop = () => {
+    if (pairing !== S.pairing) clearTimeout(pendTimer);
     alive = false; sp.onaudioprocess = null; sp.disconnect();
     if (r && r.state !== 'inactive') cut(speech);
     stream.getTracks().forEach(t => t.stop()); ctx.close();

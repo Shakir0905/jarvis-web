@@ -3,6 +3,7 @@ import { ReplyPanel } from './ReplyPanel';
 import { useEffect, useState } from 'react';
 import { S, cycleGroup, cycleTab, tabGroups, emit, escape, setView, settleTab, switchTo, tabList, useStore, viewOf } from '../store';
 import { tabDef } from '../tabs';
+import { handsFree } from '../voice';
 import { focusInput } from '../focus';
 import { Pair } from './Pair';
 import { Sidebar } from './Sidebar';
@@ -73,6 +74,7 @@ function useUpdate() {
 export function App() {
   const update = useUpdate();
   useStore();
+  useEffect(() => { if (!S.pairing) handsFree(false); }, [S.pairing]);
   useEffect(() => {
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('keyup', onKeyUp, true);
