@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { S, emit, fixText, label, quoteLine, sendPhoto, sendText } from '../store';
 import { useVoice, HF, handsFree } from '../voice';
 import { LS } from '../ls';
@@ -7,6 +7,16 @@ import { fix } from '../layout';
 import { Icon } from './Icon';
 
 type Att = { jpg: Uint8Array; thumb: string };
+// TabScreen remounts on every tab switch. Keep unsent photos with the pairing.
+type PhotoDraft = { att?: Att; pending?: Promise<Att | null> };
+const photos = new WeakMap<object, Map<string, PhotoDraft>>();
+function photoDraft(pairing: object, mode: string) {
+  let tabs = photos.get(pairing);
+  if (!tabs) photos.set(pairing, tabs = new Map());
+  let draft = tabs.get(mode);
+  if (!draft) tabs.set(mode, draft = {});
+  return draft;
+}
 const canvasOf = (img: ImageBitmap, side: number) => {
   const k = Math.min(1, side / Math.max(img.width, img.height));
   const c = document.createElement('canvas');
@@ -16,13 +26,14 @@ const canvasOf = (img: ImageBitmap, side: number) => {
 };
 // like the iPhone app: longest side 2048, JPEG 0.8; a 220 px preview for the chat bubble
 async function toAtt(f: Blob): Promise<Att | null> {
+  let img: ImageBitmap | undefined;
   try {
-    const img = await createImageBitmap(f);
-    const blob = await new Promise<Blob | null>(r => canvasOf(img, 2048).toBlob(r, 'image/jpeg', 0.8));
+    img = await createImageBitmap(f);
+    const canvas = canvasOf(img, 2048);
+    const blob = await new Promise<Blob | null>(r => canvas.toBlob(r, 'image/jpeg', 0.8));
     const thumb = canvasOf(img, 220).toDataURL('image/jpeg', 0.7);
-    img.close();
     return blob ? { jpg: new Uint8Array(await blob.arrayBuffer()), thumb } : null;
-  } catch { return null; }
+  } catch { return null; } finally { img?.close(); }
 }
 const imageOf = (dt: DataTransfer | null) => [...(dt?.files || [])].find(f => f.type.startsWith('image/'));
 
@@ -33,11 +44,24 @@ const imageOf = (dt: DataTransfer | null) => [...(dt?.files || [])].find(f => f.
 // Then Cyrillic text goes to the bot for a typo fix (DeepSeek flash), applied only if the input is still the same; Send waits for it up to 1.5 s.
 export function Composer() {
   const ref = useRef<HTMLTextAreaElement>(null);
-  const mode = useRef(S.mode);
-  const [atts, setAtts] = useState<Record<string, Att>>({});
-  const attach = async (f: Blob, m = S.mode) => { const a = await toAtt(f); if (a) setAtts(x => ({ ...x, [m]: a })); };
-  const att = atts[S.mode];
-  const lay = useRef({ timer: 0, hold: false, anim: false });
+  const mode = S.mode, pairing = S.pairing!;
+  const photo = photoDraft(pairing, mode);
+  const attach = async (f: Blob) => {
+    const pending = photo.pending = toAtt(f);
+    const result = await pending;
+    if (pending !== photo.pending) return;
+    delete photo.pending;
+    if (result) { photo.att = result; emit(); }
+  };
+  const att = photo.att;
+  const lay = useRef({ timer: 0, animation: 0, retry: 0, hold: false, anim: false });
+  const reset = () => {
+    const l = lay.current;
+    clearTimeout(l.timer); clearTimeout(l.animation); clearTimeout(l.retry);
+    l.hold = l.anim = false;
+    ref.current?.classList.remove('lay-out', 'lay-in');
+    typo.current = { done: new Map(), text: '', p: null };
+  };
   // typo fixes: done results by text (a fixed text maps to itself), the in-flight one
   const typo = useRef({ done: new Map<string, string>(), text: '', p: null as Promise<string> | null });
   useEffect(() => {
@@ -52,25 +76,20 @@ export function Composer() {
     return () => { window.removeEventListener('dragover', over); window.removeEventListener('drop', drop); };
   }, []);
   const grow = () => { const i = ref.current!; i.style.height = 'auto'; i.style.height = Math.min(i.scrollHeight, 240) + 'px'; };
-  useEffect(() => {
-    inputRef.current = ref.current;
-    const i = ref.current!;
-    i.value = LS.get('draft.' + S.mode, ''); grow(); i.focus();
-    return () => { inputRef.current = null; };
-  }, []);
-  useEffect(() => {
-    if (mode.current === S.mode) return;
-    const i = ref.current!;
-    LS.set('draft.' + mode.current, i.value);
-    mode.current = S.mode;
-    i.value = LS.get('draft.' + S.mode, ''); grow();
-  });
-  const save = () => LS.set('draft.' + S.mode, ref.current!.value);
+  useLayoutEffect(() => {
+    const i = inputRef.current = ref.current!;
+    i.value = LS.get('draft.' + mode, ''); grow();
+    if (!matchMedia('(pointer: coarse)').matches) i.focus({ preventScroll: true });
+    return () => { inputRef.current = null; reset(); };
+  }, [mode]);
+  const save = () => LS.set('draft.' + mode, ref.current!.value);
   // whole-text replacement through the editing stack, so Ctrl+Z brings the original back
   const replace = (next: string) => {
     const i = ref.current!;
-    i.focus(); i.select();
-    if (!document.execCommand('insertText', false, next)) i.value = next;
+    if (document.activeElement === i) {
+      i.select();
+      if (!document.execCommand('insertText', false, next)) i.value = next;
+    } else i.value = next;
     i.setSelectionRange(next.length, next.length);
     grow(); save();
   };
@@ -80,11 +99,11 @@ export function Composer() {
     if (L.anim) return;
     L.anim = true;
     i.classList.add('lay-out');
-    window.setTimeout(() => {
+    L.animation = window.setTimeout(() => {
       i.classList.remove('lay-out');
-      if (i.value === from) replace(next);
+      if (!L.hold && i.value === from) replace(next);
       i.classList.add('lay-in');
-      window.setTimeout(() => { i.classList.remove('lay-in'); L.anim = false; }, 160);
+      L.animation = window.setTimeout(() => { i.classList.remove('lay-in'); L.anim = false; }, 160);
     }, 140);
   };
   const autoLayout = () => {
@@ -105,6 +124,7 @@ export function Composer() {
   const askTypo = (v: string) => {
     const T = typo.current;
     if (T.done.has(v) || T.text === v || !/[а-яё]/i.test(v) || v.trim().length < 6) return;
+    clearTimeout(lay.current.retry);
     const p = fixText(v).then(res => {
       if (T.done.size > 200) T.done.clear();
       T.done.set(v, res); T.done.set(res, res);
@@ -112,11 +132,12 @@ export function Composer() {
     }, () => v);
     T.text = v; T.p = p;
     p.then(res => {
-      if (T.p === p) { T.text = ''; T.p = null; }
+      if (T.p !== p || T !== typo.current) return;
+      T.text = ''; T.p = null;
       const apply = (tries: number) => {
         const i = ref.current;
-        if (!i || res === v || lay.current.hold || !i.value.startsWith(v)) return;
-        if (lay.current.anim) { if (tries) window.setTimeout(() => apply(tries - 1), 160); return; }
+        if (T !== typo.current || T.p || !i || res === v || lay.current.hold || !i.value.startsWith(v)) return;
+        if (lay.current.anim) { if (tries) lay.current.retry = window.setTimeout(() => apply(tries - 1), 160); return; }
         if (i.value === v) { swap(v, res); return; }
         // kept typing meanwhile: fix the part that was checked, keep the new tail and the caret
         const d = res.length - v.length, a = i.selectionStart ?? i.value.length, b = i.selectionEnd ?? a;
@@ -127,48 +148,58 @@ export function Composer() {
       apply(3);
     });
   };
-  const insert = (text: string, m: string) => {
-    if (!text) return;
-    if (m !== S.mode) { const d: string = LS.get('draft.' + m, ''); LS.set('draft.' + m, d + (d && !/\s$/.test(d) ? ' ' : '') + text); return; }
-    const i = ref.current!;
-    const a = i.selectionStart, before = i.value.slice(0, a);
-    i.focus();
-    const t = (before && !/\s$/.test(before) ? ' ' : '') + text;
-    if (!document.execCommand('insertText', false, t)) i.setRangeText(t, a, i.selectionEnd, 'end');
-    lay.current.hold = true;   // spoken text is never layout-converted
-    grow(); save();
-  };
   // Mic (shared voice.ts): live words at the caret, final text kept for review; stopped by Space = sent
-  const sendRef = useRef<() => void>(() => {});
-  const vs = useRef({ m: '', before: '', after: '', lead: '' });
+  const vs = useRef({ m: '', before: '', after: '', lead: '', last: '' });
   const show = (t: string) => {
-    const i = ref.current!, v = vs.current;
-    if (S.mode !== v.m) return;
-    i.value = v.before + (t ? v.lead + t : '') + v.after;
+    const i = ref.current, v = vs.current;
+    if (!i || S.mode !== v.m || i.value !== v.last) return false;
+    v.last = i.value = v.before + (t ? v.lead + t : '') + v.after;
     const c = (v.before + (t ? v.lead + t : '')).length; i.setSelectionRange(c, c);
     lay.current.hold = true; grow();
+    return true;
   };
   const voice = useVoice(ref, {
     onStart: () => {
-      const i = ref.current!, at = i.selectionStart ?? i.value.length, before = i.value.slice(0, at);
-      vs.current = { m: S.mode, before, after: i.value.slice(i.selectionEnd ?? at), lead: before && !/\s$/.test(before) ? ' ' : '' };
+      const i = ref.current;
+      if (!i) return;
+      reset();
+      const at = i.selectionStart, before = i.value.slice(0, at);
+      vs.current = { m: mode, last: i.value, before, after: i.value.slice(i.selectionEnd), lead: before && !/\s$/.test(before) ? ' ' : '' };
     },
     onLive: show,
     onDone: (t, send) => {
       const m = vs.current.m;
-      if (S.mode === m) { show(t); save(); } else insert(t, m);
-      if (send && S.mode === m) sendRef.current();
+      if (!m || pairing !== S.pairing) return;
+      if (S.mode !== m) {
+        const d = LS.get<string>('draft.' + m, '');
+        if (t) LS.set('draft.' + m, d + (d && !/\s$/.test(d) ? ' ' : '') + t);
+        return;
+      }
+      if (!show(t)) return;
+      save();
+      if (t && send) sendMessage();
     },
   }, true);
   const rec = voice.state, mic = () => voice.toggle();
-  const send = () => {
-    const i = ref.current!, hold = lay.current.hold, v = hold ? i.value : fix(i.value);   // an undone fix is sent as typed
-    if (!v.trim() && !att) return;
-    const m = S.mode, T = typo.current, a = att;
+  const sendMessage = () => {
+    const i = ref.current!;
+    if (photo.pending) {
+      const text = i.value;
+      photo.pending.then(result => {
+        if (result && result === photo.att && ref.current?.value === text && mode === S.mode) sendMessage();
+      });
+      return;
+    }
+    const hold = lay.current.hold, v = hold ? i.value : fix(i.value);   // an undone fix is sent as typed
+    const m = mode, T = typo.current, a = photo.att;
+    if (!v.trim() && !a) return;
     i.value = ''; LS.del('draft.' + m); grow();
-    clearTimeout(lay.current.timer); lay.current.hold = false;
-    if (a) setAtts(x => { const y = { ...x }; delete y[m]; return y; });
-    const go = (t: string) => a ? sendPhoto(a.jpg, a.thumb, t, m) : sendText(t, m);
+    reset();
+    if (a) { delete photo.att; emit(); }
+    const go = (t: string) => {
+      if (pairing !== S.pairing) return;
+      if (a) sendPhoto(a.jpg, a.thumb, t, m); else sendText(t, m);
+    };
     // the input is already free: a typo fix still in flight for this exact text gets up to 1.5 s
     if (hold) go(v);
     else if (T.done.has(v)) go(T.done.get(v)!);
@@ -185,7 +216,7 @@ export function Composer() {
       {att && (
         <div className="patt">
           <img src={att.thumb} alt="" />
-          <button title="Remove" onClick={() => { const m = S.mode; setAtts(x => { const y = { ...x }; delete y[m]; return y; }); ref.current?.focus(); }}><Icon n="x" s={14} /></button>
+          <button title="Remove" onClick={() => { delete photo.pending; delete photo.att; emit(); ref.current?.focus({ preventScroll: true }); }}><Icon n="x" s={14} /></button>
         </div>
       )}
       <textarea id="input" ref={ref} rows={1} placeholder={att ? 'Caption' : sug ? `${sug}  ·  Tab` : `Message ${label(S.mode)}`} spellCheck
@@ -194,14 +225,19 @@ export function Composer() {
           const f = it?.getAsFile();
           if (f) { e.preventDefault(); attach(f); }
         }}
+        onCompositionStart={reset}
         onInput={e => {
           grow(); save();
+          if ((e.nativeEvent as InputEvent).isComposing) { clearTimeout(lay.current.timer); return; }
           if ((e.nativeEvent as InputEvent).inputType === 'historyUndo') lay.current.hold = true;   // undone conversion stays as typed
           autoLayout();
         }}
         onKeyDown={e => {
-          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); }
-          else if (e.key === 'Tab' && !e.ctrlKey && !ref.current!.value && sug) { e.preventDefault(); ref.current!.value = sug; grow(); }
+          if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+          if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+          else if (e.key === 'Tab' && !e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && !e.currentTarget.value && sug) {
+            e.preventDefault(); e.currentTarget.value = sug; grow(); save();
+          }
         }} />
       <button className={'icon wave' + (HF.on ? (HF.mode === S.mode ? ' hf' : ' hfaway') : '')} title={!HF.on ? 'Voice mode: just talk, each phrase is sent' : HF.mode === S.mode ? 'Voice mode on · tap to stop' : 'Voice mode is on in another tab · tap to move it here'} onClick={() => handsFree(!(HF.on && HF.mode === S.mode))}>
         <Icon n="wave" s={17} />
