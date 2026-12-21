@@ -3,6 +3,10 @@ import { tabDef } from '../tabs';
 import { Icon } from './Icon';
 import { useLayoutEffect } from 'react';
 
+// short names in the tab strip (owner's request)
+const SHORT: Record<string, string> = { yasner: 'YS', jobs: 'JS' };
+const tabName = (m: string) => SHORT[m] || label(m);
+
 // Title (+ a spinning ring while the tab's session answers or its jobs run), the tab's own compact switch (only views the registry gives it), refresh and effort (chat tabs only).
 export function Header() {
   const def = tabDef(S.mode);
@@ -28,8 +32,8 @@ export function Header() {
   return (
     <header>
       <div id="title">{(tabGroups().find(g => g.includes(S.mode)) || [S.mode]).map((m, i) => m === S.mode
-        ? <span key={m} className="sub on">{label(m)}</span>
-        : <button key={m} className={'sub' + (S.unread[m] ? ' unread' : '')} style={{ '--acc': tabDef(m).accent } as React.CSSProperties} title={i < 9 ? `Ctrl+${i + 1}` : undefined} onClick={() => switchTo(m)}>{label(m)}
+        ? <span key={m} className="sub on">{tabName(m)}</span>
+        : <button key={m} className={'sub' + (S.unread[m] ? ' unread' : '')} style={{ '--acc': tabDef(m).accent } as React.CSSProperties} title={i < 9 ? `Ctrl+${i + 1}` : undefined} onClick={() => switchTo(m)}>{tabName(m)}
             {T.counts[m]?.attention ? <i className="tneed" title="Needs you" /> : working(m) ? <i className="trun" title="Working" /> : null}</button>)}</div>
       {def.views.length > 1 && <ViewSwitch views={def.views} />}
       <div className="hright">
