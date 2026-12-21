@@ -17,7 +17,7 @@ function localRef(label: string, p: string) {
   const d = esc(path);
   if (IMG.test(path)) return `<img class="limg" data-p="${d}" alt="${label}" title="${label}">`;
   // HTML (3D models, pages): live inside the chat in a sandboxed frame (opaque origin: no access to the app)
-  if (/\.html?$/i.test(path)) return `<span class="lhtml" data-p="${d}"><button class="lfs" title="Fullscreen">⤢</button><iframe sandbox="allow-scripts allow-pointer-lock" allow="fullscreen" title="${label}"></iframe></span>`;
+  if (/\.html?$/i.test(path)) return `<span class="lhtml" data-p="${d}"><button class="lfs" title="Fullscreen">Fullscreen</button><iframe sandbox="allow-scripts allow-pointer-lock" allow="fullscreen" title="${label}"></iframe></span>`;
   if (/\.(mp4|m4v|mov|webm)$/i.test(path)) return `<video class="lvid" data-p="${d}" controls playsinline preload="metadata" title="${label}"></video>`;
   if (/\.pdf$/i.test(path)) return `<a class="lfile" data-p="${d}" href="#">${label}</a>`;
   return label;
@@ -31,7 +31,7 @@ export function inline(s: string) {
     }
     return glyphs(esc(p))
       .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
-      .replace(/\[((?:\\.|[^\]\n])+)\]\(((?:\/|~\/)[^)\s]+)\)/g, (_m, l: string, p: string) => localRef(l.replace(/\\(.)/g, '$1'), p))
+      .replace(/\[((?:\\.|[^\]\\\n])+)\]\(((?:\/|~\/)[^)\s]+)\)/g, (_m, l: string, p: string) => localRef(l.replace(/\\(.)/g, '$1'), p))
       .replace(/(^|[\s(])((?:~|\/home)\/[^\s<>"']+\.(?:png|jpe?g|gif|webp|mp4|m4v|mov|webm))(?![\w])/gi, (_m, pre: string, p: string) => pre + localRef(p.split('/').pop()!, p))
       .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
       .replace(/(?<!href=")(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"&])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
@@ -40,22 +40,64 @@ export function inline(s: string) {
 
 export type Block = { html: string } | { reply: { token: string; dest: string; text: string } };
 
+// Ignore escaped separators and pipes inside inline code. Outer pipes are optional.
+function tableRow(line: string) {
+  const cells: string[] = [];
+  let cell = '', separated = false;
+  for (const [part] of line.trim().matchAll(/\\.|`[^`]+`|[^\\|`]+|./g)) {
+    if (part === '|') {
+      if (cell || separated) cells.push(cell.trim());
+      separated = true;
+      cell = '';
+    } else cell += part === '\\|' ? '|' : part;
+  }
+  if (cell) cells.push(cell.trim());
+  return separated ? cells : [];
+}
+
 export function md(text: string): Block[] {
   const L = text.replace(/\r\n/g, '\n').split('\n');
   const out: Block[] = [];
   let html = '', para: string[] = [];
   const flush = () => { if (para.length) html += `<p>${para.map(inline).join('<br>')}</p>`; para = []; };
+  const levels: number[] = [];
+  const closeLists = (indent = -1) => {
+    while (levels.length && levels[levels.length - 1] >= indent) {
+      flush();
+      levels.pop();
+      html += '</div>';
+    }
+  };
   for (let i = 0; i < L.length; i++) {
     const l = L[i];
-    const fence = l.match(/^(`{3,})\s*(.*)$/);
+    if (!l.trim()) { flush(); continue; }
+    const indent = l.slice(0, l.search(/\S/)).replace(/\t/g, '    ').length;
+    closeLists(indent);
+    const li = l.match(/^\s*([-*+•]|\d+[.)])\s+(.*)$/);
+    if (li) {
+      flush();
+      levels.push(indent);
+      // Preserve explicit numbers when copying the bubble as plain text.
+      const ordered = li[1].length > 1;
+      html += ordered ? `<div style="padding-left:2em"><span style="display:inline-block;min-width:2em;margin-left:-2em">${li[1]} </span>` : '<div class="li">';
+      html += inline(li[2]);
+      continue;
+    }
+    const fence = l.match(/^([ \t]*)(`{3,}|~{3,})\s*(.*)$/);
     if (fence) {
       flush();
-      const f = fence[1], info = fence[2].trim(), body: string[] = [];
+      const [, padding, f, info] = fence;
+      const body: string[] = [];
       i++;
-      while (i < L.length && !(L[i].startsWith(f) && /^`+\s*$/.test(L[i]))) body.push(L[i++]);
+      while (i < L.length) {
+        const end = L[i].trim();
+        if (end.startsWith(f) && /^(`+|~+)$/.test(end)) break;
+        const line = L[i++];
+        body.push(line.slice(Math.min(padding.length, line.search(/\S|$/))));
+      }
       const code = body.join('\n');
-      const rid = info.match(/^reply-id ([a-f0-9]{32}) (.+)$/);
-      if (rid) { if (html) out.push({ html }); html = ''; out.push({ reply: { token: rid[1], dest: rid[2], text: code } }); }
+      const rid = info.trim().match(/^reply-id ([a-f0-9]{32}) (.+)$/);
+      if (rid) { closeLists(); if (html) out.push({ html }); html = ''; out.push({ reply: { token: rid[1], dest: rid[2], text: code } }); }
       else html += `<div class="code"><button class="mini copybtn" data-copy="${esc(code)}">Copy</button><pre>${esc(code)}</pre></div>`;
       continue;
     }
@@ -74,22 +116,27 @@ export function md(text: string): Block[] {
       html += `<div class="quote">${body.map(inline).join('<br>')}</div>`;
       continue;
     }
-    if (/^\s*\|.*\|\s*$/.test(l) && /^\s*\|?\s*:?-{2,}/.test(L[i + 1] || '')) {
-      flush();
-      const row = (r: string) => r.trim().replace(/^\||\|$/g, '').split('|').map(c => inline(c.trim()));
-      let t = `<div class="tablewrap"><table><thead><tr>${row(l).map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>`;
-      i++;
-      while (i + 1 < L.length && /^\s*\|.*\|\s*$/.test(L[i + 1])) t += `<tr>${row(L[++i]).map(c => `<td>${c}</td>`).join('')}</tr>`;
-      html += t + '</tbody></table></div>';
-      continue;
+    if (l.includes('|') && /^\s*\|?\s*:?-{2,}/.test(L[i + 1] || '')) {
+      const header = tableRow(l), divider = tableRow(L[i + 1]);
+      if (header.length && header.length === divider.length && divider.every(c => /^:?-{2,}:?$/.test(c))) {
+        flush();
+        html += `<div class="tablewrap"><table><thead><tr>${header.map(c => `<th>${inline(c)}</th>`).join('')}</tr></thead><tbody>`;
+        i++;
+        while (L[i + 1]?.includes('|')) {
+          const cells = tableRow(L[i + 1]);
+          if (!cells.length) break;
+          html += `<tr>${cells.map(c => `<td>${inline(c)}</td>`).join('')}</tr>`;
+          i++;
+        }
+        html += '</tbody></table></div>';
+        continue;
+      }
     }
     const h = l.match(/^#{1,6}\s+(.*)$/);
     if (h) { flush(); html += `<p><b>${inline(h[1])}</b></p>`; continue; }
-    const li = l.match(/^(\s*)[-*•]\s+(.*)$/);
-    if (li) { flush(); html += `<div class="li" style="margin-left:${Math.min(li[1].length, 8) * 6}px">${inline(li[2])}</div>`; continue; }
-    if (!l.trim()) { flush(); continue; }
     para.push(l);
   }
+  closeLists();
   flush();
   if (html) out.push({ html });
   return out;
@@ -97,7 +144,10 @@ export function md(text: string): Block[] {
 
 const cache = new Map<string, Block[]>();
 export function mdCached(text: string) {
-  let b = cache.get(text);
-  if (!b) { b = md(text); cache.set(text, b); if (cache.size > 400) cache.clear(); }
+  const cached = cache.get(text);
+  if (cached) return cached;
+  const b = md(text);
+  cache.set(text, b);
+  if (cache.size > 400) cache.delete(cache.keys().next().value!);
   return b;
 }
