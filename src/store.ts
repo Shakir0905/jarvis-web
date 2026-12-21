@@ -81,12 +81,13 @@ export const cap = (s: string) => s ? s[0].toUpperCase() + s.slice(1) : '';
 const parts = new Map<string, Record<number, string>>(), doneBatches: string[] = [];
 function assemble(e: Ev): string | null {
   const of = e.of || 1;
-  const key = `${e.type}|${e.re}|${e.batch || ''}|${of}`;
+  const key = `${e.type}|${e.mode || ''}|${e.re}|${e.batch || ''}|${of}`;
   if (doneBatches.includes(key)) return null;
   if (of === 1) { remember(key); return e.text ?? ''; }
   const got = parts.get(key) || {};
   got[e.part || 1] = e.text ?? '';
   parts.set(key, got);
+  if (parts.size > 100) parts.delete(parts.keys().next().value!);
   if (Object.keys(got).length < of) return null;
   parts.delete(key);
   remember(key);
@@ -96,6 +97,9 @@ function assemble(e: Ev): string | null {
 }
 function remember(k: string) { doneBatches.push(k); if (doneBatches.length > 300) doneBatches.splice(0, 100); }
 
+// The two transports can deliver options, drafts and final replies out of order.
+const finished = new Set<string>();
+const pendingOptions = new Map<string, NonNullable<Item['options']>>();
 // ---------- events ----------
 function onEvent(e: Ev) {
   const re: string = e.re || '';
@@ -138,9 +142,10 @@ function onEvent(e: Ev) {
       break;
     case 'resend': if (S.waiting[re]) resend(re); break;
     case 'reply_draft': {
-      if (!e.mode || !e.text) break;
+      if (!e.mode || !e.text || finished.has(re)) return;
       const d = S.drafts[re];
-      if (d && d.revision >= e.revision) break;
+      if (!d && chat(e.mode).some(i => i.replyTo === re)) return;
+      if (d && d.revision >= e.revision) return;
       S.drafts[re] = { mode: e.mode, text: e.text, revision: e.revision || 0, at: Date.now() };
       markAcked(re);
       break;
@@ -150,20 +155,22 @@ function onEvent(e: Ev) {
       if (text == null) break;
       const m = e.mode || S.waiting[re]?.mode;
       if (!m) break;
-      delete S.drafts[re];
       clearWaiting(re);
       const content = e.empty || !text ? 'No reply' : text;
       const c = chat(m);
       const prev = c.find(i => i.replyTo === re);
+      let added = false;
       if (prev) prev.text = content;
       else {
         const last = [...c].reverse().find(i => !i.mine);
         if (last && !last.replyTo && last.text === content) last.replyTo = re;
-        else c.push({ id: 'r' + re, mine: false, text: content, replyTo: re });
+        else { c.push({ id: 'r' + re, mine: false, text: content, replyTo: re }); added = true; }
       }
+      const options = pendingOptions.get(re);
+      if (options) { c.find(i => i.replyTo === re)!.options = options; pendingOptions.delete(re); }
       saveChat(m);
-      if (m !== S.mode && !e.lookup) markUnread(m);
-      if (!prev && !e.lookup && !e.empty && text) replyHook.fn?.(m, text);
+      if (added && m !== S.mode && !e.lookup) markUnread(m);
+      if (added && !e.lookup && !e.empty && text) replyHook.fn?.(m, text);
       break;
     }
     case 'reply_options': {
@@ -171,7 +178,13 @@ function onEvent(e: Ev) {
       if (text == null || !e.mode) break;
       try {
         const item = [...chat(e.mode)].reverse().find(i => i.replyTo === re);
-        if (item) { item.options = JSON.parse(text); saveChat(e.mode); }
+        const options = JSON.parse(text);
+        if (!Array.isArray(options) || !options.every(o => typeof o?.title === 'string' && typeof o.reply === 'string')) return;
+        if (item) { item.options = options; saveChat(e.mode); }
+        else {
+          pendingOptions.set(re, options);
+          if (pendingOptions.size > 100) pendingOptions.delete(pendingOptions.keys().next().value!);
+        }
       } catch {}
       break;
     }
@@ -236,12 +249,15 @@ function markAcked(id: string) {
   const it = chat(w.mode).find(i => i.id === id);
   if (it) { it.status = 'sent'; saveChat(w.mode); }
 }
-function clearWaiting(id: string) {
+function clearWaiting(id: string, status = 'sent') {
+  delete S.drafts[id];
+  finished.add(id);
+  if (finished.size > 500) finished.delete(finished.values().next().value!);
   const w = S.waiting[id];
   if (!w) return;
   delete S.waiting[id]; delete photoBytes[id]; saveWaiting();
   const it = chat(w.mode).find(i => i.id === id);
-  if (it) { it.status = 'sent'; saveChat(w.mode); }
+  if (it) { it.status = status; saveChat(w.mode); }
 }
 function markUnread(m: string) { S.unread[m] = true; LS.set('unread', S.unread); }
 
@@ -255,28 +271,48 @@ function mergeHistory(m: string, arr: Ev[]) {
   const key = (i: Item) => (i.mine ? 'm' : 'r') + norm(i.text).slice(0, 2000);
   // anchor on the first transcript message this chat already has: messages sent from other screens
   // (Telegram, iPhone) are unknown here and must not wipe everything before them
-  let head: Item[] = local.slice();
-  anchor: for (const h of hist) {
-    for (let j = local.length - 1; j >= 0; j--) if (key(local[j]) === key(h)) { head = local.slice(0, j); break anchor; }
+  const localKeys = local.map(key), histKeys = hist.map(key);
+  let start = local.length;
+  // Repeated prompts (especially captionless photos) need separate matches.
+  // Prefer the longest matching run, breaking ties in favour of the latest one.
+  for (let k = 0; k < hist.length; k++) {
+    let best = 0;
+    for (let j = local.length - 1; j >= 0; j--) {
+      if (localKeys[j] !== histKeys[k]) continue;
+      let n = 1;
+      while (j + n < local.length && localKeys[j + n] === histKeys[k + n]) n++;
+      if (n > best) { start = j; best = n; }
+      if (n === hist.length - k) break;
+    }
+    if (best) break;
   }
+  const head = local.slice(0, start);
+  const matched = new Set<Item>();
+  let cursor = start;
   // keep reply links and states found locally
   const fresh: Item[] = [];
   const lastMine = hist.map(h => h.mine).lastIndexOf(true);
   hist.forEach((h, k) => {
-    const l = local.find(i => key(i) === key(h));
-    if (l) { h.id = l.id; if (l.replyTo) h.replyTo = l.replyTo; if (l.status) h.status = l.status; if (l.photo) h.photo = l.photo; }
+    const index = localKeys.indexOf(histKeys[k], cursor);
+    const l = local[index];
+    if (l) {
+      cursor = index + 1;
+      matched.add(l);
+      h.id = l.id;
+      h.options ??= l.options;
+      h.replyTo = l.replyTo;
+      h.status = l.status;
+      h.photo = l.photo;
+      if (!h.mine && l.text.startsWith(h.text)) h.text = l.text;
+    }
     else if (!h.mine && k > lastMine && local.length) fresh.push(h);   // a reply that came only through history sync
   });
   for (const h of fresh) replyHook.fn?.(m, h.text);
-  const histTexts = new Set(hist.filter(h => h.mine).map(h => norm(h.text)));
-  const pending = local.filter(i => i.mine && S.waiting[i.id] && !histTexts.has(norm(i.text)) && !head.includes(i));
+  const pending = local.filter(i => i.mine && S.waiting[i.id] && !matched.has(i) && !head.includes(i));
   // replies newer than the transcript (it lags, e.g. across a restart) stay instead of vanishing
-  const all = new Set(hist.map(key));
-  let j = local.length - 1;
-  while (j >= 0 && !all.has(key(local[j]))) j--;
   // a reply still being written grows in the transcript: its earlier partial copies are superseded
-  const covered = (i: Item) => hist.some(h => h.mine === i.mine && norm(h.text).includes(norm(i.text)));
-  const tail = hist.length ? local.slice(j + 1).filter(i => !pending.includes(i) && !head.includes(i) && !covered(i)) : [];
+  const covered = (i: Item) => !i.mine && hist.some(h => !h.mine && norm(h.text).startsWith(norm(i.text)));
+  const tail = hist.length ? local.slice(cursor).filter(i => !pending.includes(i) && !head.includes(i) && !covered(i)) : [];
   chats[m] = [...head, ...hist, ...tail, ...pending];
   saveChat(m);
 }
@@ -306,11 +342,7 @@ export async function sendText(text: string, m = S.mode) {
   S.forceBottom = true;
   if (viewOf(m) !== 'Chat' && tabDef(m).views.includes('Chat')) setView('Chat', m);
   emit();
-  const ok = await relay.send('msg', { text, mode: m, replyDrafts: true, replyFallback: true }, { durable: true, id });
-  if (!ok) {
-    const it = chat(m).find(i => i.id === id);
-    
-  }
+  await relay.send('msg', { text, mode: m, replyDrafts: true, replyFallback: true }, { durable: true, id });
 }
 // Photo: JPEG to the bot (type `photo`, like the iPhone app); it lands in the tab's session like a Telegram photo.
 // The bot's transcript turns it into "caption\n[The user attached a photo: path]..." which history shows as `Photo · caption`.
@@ -330,24 +362,19 @@ export async function sendPhoto(jpg: Uint8Array, thumb: string, caption: string,
   S.forceBottom = true;
   if (viewOf(m) !== 'Chat' && tabDef(m).views.includes('Chat')) setView('Chat', m);
   emit();
-  const ok = await relay.send('photo', { ext: 'jpg', text: caption, mode: m, replyDrafts: true, replyFallback: true }, { attachment: jpg, durable: true, id });
-  if (!ok) {
-    const it = chat(m).find(i => i.id === id);
-    
-  }
+  await relay.send('photo', { ext: 'jpg', text: caption, mode: m, replyDrafts: true, replyFallback: true }, { attachment: jpg, durable: true, id });
 }
 export async function resend(id: string) {
   const w = S.waiting[id];
   if (!w || !relay) return;
   w.tries = (w.tries || 1) + 1; saveWaiting();
   const jpg = w.photo ? photoBytes[id] : null;
-  const it0 = chat(w.mode).find(i => i.id === id);
-  if (w.photo && !jpg) { if (it0) { it0.status = 'failed'; saveChat(w.mode); emit(); } return; }   // bytes lost on reload
-  const ok = jpg
+  if (w.photo && !jpg) { clearWaiting(id, 'failed'); emit(); return; }   // bytes lost on reload
+  jpg
     ? await relay.send('photo', { ext: 'jpg', text: w.text, mode: w.mode, replyDrafts: true, replyFallback: true }, { attachment: jpg, durable: true, id })
     : await relay.send('msg', { text: w.text, mode: w.mode, replyDrafts: true, replyFallback: true }, { durable: true, id });
   const it = chat(w.mode).find(i => i.id === id);
-  if (it && !w.acked) { it.status = 'sending'; saveChat(w.mode); emit(); }
+  if (it && S.waiting[id] === w && !w.acked) { it.status = 'sending'; saveChat(w.mode); emit(); }
 }
 // durable requests: resend until the relay acknowledges (it de-duplicates by id)
 setInterval(() => {
@@ -364,7 +391,7 @@ setInterval(() => {
 export function stopRequest(id: string) {
   if (!relay) return;
   relay.send('stop', { target: id }, { durable: true });
-  clearWaiting(id); delete S.drafts[id]; emit();
+  clearWaiting(id); emit();
 }
 
 let switchTimer = 0, settleTimer = 0, cardsAt = 0;
@@ -442,7 +469,7 @@ export function refresh() {
 // subviews of a tab (Chat | Files | Tasks, Balance | Chat ...): load what the view shows
 export function setView(v: string, m = S.mode) {
   S.views[m] = v; LS.set('views', S.views);
-  if (m === S.mode) { S.forceBottom = true; openView(v); }
+  if (m === S.mode) openView(v);
   emit();
 }
 function openView(v: string, quiet = false) {
@@ -851,7 +878,14 @@ export async function connect() {
   relay?.stop();
   relay = null;
   emit();
-  if (!S.pairing) return;
+  if (!S.pairing) {
+    for (const timer of expiry.values()) clearTimeout(timer);
+    expiry.clear();
+    for (const promise of localUrls.values()) promise.then(url => URL.revokeObjectURL(url), () => {});
+    localUrls.clear();
+    finished.clear(); pendingOptions.clear(); parts.clear(); doneBatches.length = 0;
+    return;
+  }
   let box;
   try { box = await Box.make(S.pairing.key); } catch {
     if (generation !== connection) return;
@@ -926,7 +960,7 @@ export function localUrl(path: string): Promise<string> {
         return URL.createObjectURL(new Blob([u8 as BlobPart], { type: d.type }));
       } finally { localBusy--; localQ.shift()?.(); }
     })();
-    u.then(() => expireLocal(path), () => localUrls.delete(path));
+    u.then(() => { if (localUrls.get(path) === u) expireLocal(path); }, () => { if (localUrls.get(path) === u) localUrls.delete(path); });
     localUrls.set(path, u);
   }
   if (expiry.has(path)) expireLocal(path);
