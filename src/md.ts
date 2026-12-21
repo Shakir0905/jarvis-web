@@ -13,8 +13,9 @@ export const glyphs = (h: string) => h.replace(/[✓✔✗✕✘▷▶↻＋]\uF
 // local files the bot links to: images load inline over the relay (wf_local), PDFs open on click
 const IMG = /\.(png|jpe?g|gif|webp)$/i;
 function localRef(label: string, p: string) {
-  let path = p; try { path = decodeURIComponent(p.replace(/&amp;/g, '&')); } catch { /* keep */ }
+  let path = p; try { path = decodeURIComponent(p); } catch { /* keep */ }
   const d = esc(path);
+  label = esc(label);
   if (IMG.test(path)) return `<img class="limg" data-p="${d}" alt="${label}" title="${label}">`;
   // HTML (3D models, pages): live inside the chat in a sandboxed frame (opaque origin: no access to the app)
   if (/\.html?$/i.test(path)) return `<span class="lhtml" data-p="${d}"><button class="lfs" title="Fullscreen">Fullscreen</button><iframe sandbox="allow-scripts allow-pointer-lock" allow="fullscreen" title="${label}"></iframe></span>`;
@@ -23,18 +24,34 @@ function localRef(label: string, p: string) {
   return label;
 }
 
+// Match links in the source only. Running autolink or glyph substitution on
+// rendered HTML can nest anchors or insert SVG markup into title attributes.
+function links(text: string): string {
+  if (!text.includes('/') && !text.includes('**')) return glyphs(esc(text));
+  const pattern = /\*\*([^*]+)\*\*|!?\[((?:\\.|[^\]\\\n])+)\]\(((?:https?:\/\/|~?\/)[^)\s]+)\)|(^|[\s(])((?:~|\/home)\/[^\s<>"']+\.(?:png|jpe?g|gif|webp|mp4|m4v|mov|webm))(?!\w)|(https?:\/\/[^\s<>"']*[^\s<>.,;:!?)\]'"&])/gi;
+  let html = '', start = 0;
+  for (const match of text.matchAll(pattern)) {
+    const [raw, bold, label, href, prefix, file, url] = match;
+    html += glyphs(esc(text.slice(start, match.index)));
+    start = match.index! + raw.length;
+    if (bold) { html += `<b>${links(bold)}</b>`; continue; }
+    if (prefix) html += prefix;
+    const path = href || file || url;
+    const name = label ? label.replace(/\\(.)/g, '$1') : file ? file.split('/').pop()! : url;
+    html += /^https?:\/\//i.test(path)
+      ? `<a href="${esc(path)}" target="_blank" rel="noopener">${glyphs(esc(name)).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')}</a>`
+      : localRef(name, path);
+  }
+  return html + glyphs(esc(text.slice(start)));
+}
+
 export function inline(s: string) {
-  return s.split(/(`[^`\n]+`)/).map(p => {
-    if (p.length > 2 && p[0] === '`' && p.endsWith('`')) {
-      const c = p.slice(1, -1);
-      return `<code class="copy" data-copy="${esc(c)}" title="Copy">${esc(c)}</code>`;
+  return s.split(/(`[^`\n]+`)/).map((p, i) => {
+    if (i % 2) {
+      const c = esc(p.slice(1, -1));
+      return `<code class="copy" data-copy="${c}" title="Copy">${c}</code>`;
     }
-    return glyphs(esc(p))
-      .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
-      .replace(/\[((?:\\.|[^\]\\\n])+)\]\(((?:\/|~\/)[^)\s]+)\)/g, (_m, l: string, p: string) => localRef(l.replace(/\\(.)/g, '$1'), p))
-      .replace(/(^|[\s(])((?:~|\/home)\/[^\s<>"']+\.(?:png|jpe?g|gif|webp|mp4|m4v|mov|webm))(?![\w])/gi, (_m, pre: string, p: string) => pre + localRef(p.split('/').pop()!, p))
-      .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
-      .replace(/(?<!href=")(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"&])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+    return links(p);
   }).join('');
 }
 
