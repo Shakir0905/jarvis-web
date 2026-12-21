@@ -9,16 +9,20 @@ const server = await createServer({
   server: { middlewareMode: true, hmr: false, watch: null },
   optimizeDeps: { noDiscovery: true },
 });
+const events = new EventTarget();
 Object.assign(globalThis, {
   React, window: globalThis, location: { origin: '' }, addEventListener() {},
-  document: { addEventListener() {}, hidden: true },
+  document: Object.assign(events, { hidden: true }),
   localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
   fetch: async () => new Promise(() => {}),
   WebSocket: class { static OPEN = 1; close() {} },
 });
 
 try {
+  const intervals = [], realInterval = globalThis.setInterval;
+  globalThis.setInterval = fn => intervals.push(fn);
   const store = await server.ssrLoadModule('/src/store.ts');
+  globalThis.setInterval = realInterval;
   const { S, connect, chat, unpair } = store;
   const { Box } = await server.ssrLoadModule('/src/crypto.ts');
   Box.make = async () => ({ open: async body => JSON.parse(body) });
@@ -88,6 +92,38 @@ try {
   assert.ok(render('- outer\n  - inner').includes('outer<div class="li">inner'));
   const media = render('[html](/home/test.html) [pdf](/home/test.pdf) [image](/home/test.png) [video](/home/test.mp4)');
   for (const cls of ['lhtml', 'lfile', 'limg', 'lvid']) assert.ok(media.includes('class="' + cls + '"'));
+
+  // Missed delivery pushes during a short suspension and while another tab stays open.
+  const realNow = Date.now;
+  let now = realNow();
+  Date.now = () => now;
+  const tick = ms => { now += ms; intervals.forEach(fn => fn()); };
+  const requests = () => sent.filter(s => s.type === 'today').length;
+  const before = requests();
+  const delivery = { home: 'korzina', id: 'korzina-delivery', value: 'On the way' };
+  const cards = (revision, list) => event('today', 'cards-' + revision, { revision, text: JSON.stringify(list) });
+  await cards(1, [{ ...delivery, eta: now / 1000 + 30 }]);
+  document.dispatchEvent(new Event('visibilitychange'));
+  tick(45000);
+  assert.equal(requests(), before);
+  document.hidden = false;
+  document.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(requests(), before + 1);
+  tick(5000);
+  assert.equal(requests(), before + 1);
+  tick(55000);
+  assert.equal(requests(), before + 2);
+  S.mode = 'korzina';
+  assert.match(render('test'), /ETA passed/);
+  await cards(2, [{ ...delivery, value: 'Delivered' }]);
+  assert.match(render('test'), /Delivered/);
+  tick(300000);
+  assert.equal(requests(), before + 3);
+  await cards(3, []);
+  tick(300000);
+  assert.equal(requests(), before + 3);
+  assert.doesNotMatch(render('test'), /Delivered|ETA passed/);
+  Date.now = realNow;
 
   const late = event('reply', 'z', { text: 'late' });
   unpair();

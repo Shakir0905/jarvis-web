@@ -12,7 +12,8 @@ export type Waiting = { mode: string; at: number; acked: boolean; tries: number;
 export type Card = Record<string, any>;
 
 export const FOOD = 'korzina';
-export const pinned = (c: Card) => c.pin ?? (c.home === FOOD && c.id === 'korzina-delivery');
+export const isDelivery = (c: Card) => c.home === FOOD && c.id === 'korzina-delivery';
+export const pinned = (c: Card) => c.pin ?? isDelivery(c);
 const keepCard = (c: Card) => typeof c.home === 'string' && (TABS[c.home]?.cards || pinned(c));
 
 export const S = {
@@ -400,7 +401,22 @@ export function stopRequest(id: string) {
 }
 
 let switchTimer = 0, settleTimer = 0, cardsAt = 0;
-function requestCards() { cardsAt = Date.now(); relay?.send('today'); }
+function requestCards() {
+  if (!relay) return;
+  cardsAt = Date.now();
+  relay.send('today');
+}
+
+// A missed push can leave either an active order or a finished one in local storage.
+// Check across tabs while visible, more often past ETA, and stop on an empty snapshot.
+setInterval(() => {
+  if (!relay || document.hidden) return;
+  const delivery = S.cards.find(isDelivery);
+  if (!delivery) return;
+  const now = Date.now();
+  const overdue = delivery.eta > 0 && delivery.eta * 1000 <= now;
+  if (now - cardsAt >= (overdue ? 60e3 : 300e3)) requestCards();
+}, 5000);
 // the tab shows its cached data at once; loads wait until the tab settles (Ctrl released or 200 ms idle)
 // so holding Ctrl and tapping Tab only re-renders. The chat keeps its own scroll (Chat.tsx), no forced bottom.
 export function settleTab() {
@@ -931,13 +947,21 @@ export function unpair() {
 }
 
 let hiddenAt = 0;
+function resumeCards() {
+  if (document.hidden) return;
+  const away = hiddenAt ? Date.now() - hiddenAt : 0;
+  hiddenAt = 0;
+  if (away > 120e3) hello();
+  else if (Date.now() - cardsAt >= 5000) requestCards();
+}
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) hiddenAt = Date.now();
   else {
-    if (hiddenAt && Date.now() - hiddenAt > 120e3) hello();
+    resumeCards();
     tasksTick();
   }
 });
+window.addEventListener('pageshow', e => { if (e.persisted) resumeCards(); });
 // running-job progress and cooking timers move without events
 setInterval(() => { if (viewOf() === 'Tasks' && T.data[S.mode]?.running?.length) emit(); }, 5000);
 setInterval(() => { if (S.mode === FOOD && S.cards.some(c => c.food?.cook?.end)) emit(); }, 1000);

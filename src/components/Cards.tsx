@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Icon, SFicon } from './Icon';
-import { S, foodAct, pinned, sendText, type Card } from '../store';
+import { S, foodAct, isDelivery, pinned, sendText, type Card } from '../store';
 
 // The bot's cards for one tab (cards/<mode>.json + auto cards), drawn the way each screen wants them:
 // `full` = tiles with progress, lines and actions; `strip` = one compact line of key values above a chat.
@@ -99,7 +99,8 @@ function ChatPin({ card }: { card: Card }) {
   const sec = Math.abs(Math.ceil(left));
   const progress = timed && start > 0 && start < eta ? 1 - left / (eta - start) : card.progress;
   const lines = Array.isArray(card.lines) ? card.lines.filter(Boolean) : [];
-  const icon = card.id === 'korzina-delivery' ? 'truck' : SFicon(card.icon, 'pin');
+  const delivery = isDelivery(card);
+  const icon = delivery ? 'truck' : SFicon(card.icon, 'pin');
   // finished delivery: a tap means "seen", the bot drops the card (card.dismiss = food action)
   const dismiss = typeof card.dismiss === 'string' ? card.dismiss : '';
   if (dismiss && gone === card.sub) return null;
@@ -110,7 +111,9 @@ function ChatPin({ card }: { card: Card }) {
         <Icon n={icon} s={18} />
         <b>{txt(card.value ?? card.title)}</b>
         {card.sub && <span>{txt(card.sub)}</span>}
-        {timed && <time className={left < 0 ? 'late' : ''}>{left < 0 && '+'}{pad(Math.floor(sec / 60))}:{pad(sec % 60)}</time>}
+        {timed && (delivery && left <= 0
+          ? <span className="late">ETA passed</span>
+          : <time className={left < 0 ? 'late' : ''}>{left < 0 && '+'}{pad(Math.floor(sec / 60))}:{pad(sec % 60)}</time>)}
         {!!lines.length && <Icon n={open ? 'up' : 'down'} s={13} />}
       </span>
       {open && !!lines.length && <span className="pinlines">{lines.map(txt).join('\n')}</span>}
