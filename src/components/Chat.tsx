@@ -19,7 +19,7 @@ const typo: Record<string, string> = (() => { try { return JSON.parse(localStora
 const asked = new Set<string>();
 const waiters = new Map<string, Set<() => void>>();  // every mounted bubble with this text (the bubble may remount on echo)
 function askTypo(t: string) {
-  if (t in typo || asked.has(t) || !/[а-яё]/i.test(t) || t.trim().length < 6 || t.length > 1500) return;
+  if (Object.hasOwn(typo, t) || asked.has(t) || !/[а-яё]/i.test(t) || t.trim().length < 6 || t.length > 1500) return;
   asked.add(t);
   remoteFix(t).then(res => {
     asked.delete(t);
@@ -154,10 +154,10 @@ const Msg = memo(function Msg({ last, fresh, waiting, ...it }: Item & { last: bo
 function Mine({ it, w, fresh }: { it: Item; w: boolean; fresh: boolean }) {
   const base = fixText(it.text);
   const [, bump] = useState(0);
-  const text = typo[base] ?? base;
+  const text = Object.hasOwn(typo, base) ? typo[base] : base;
   const [stage, setStage] = useState<'' | 'out' | 'in'>(() => fresh && text !== it.text ? 'out' : '');
   useEffect(() => {
-    if (base in typo) return;
+    if (Object.hasOwn(typo, base)) return;
     const f = () => { bump(n => n + 1); setStage('out'); };
     let set = waiters.get(base); if (!set) waiters.set(base, set = new Set());
     set.add(f);
@@ -170,9 +170,12 @@ function Mine({ it, w, fresh }: { it: Item; w: boolean; fresh: boolean }) {
     const t = window.setTimeout(() => setStage(stage === 'out' ? 'in' : ''), stage === 'out' ? 140 : 160);
     return () => clearTimeout(t);
   }, [stage, it.text]);
+  const body = useRef<HTMLParagraphElement>(null);
+  const html = inline(stage === 'out' ? it.text : text).replace(/\n/g, '<br>');
+  useEffect(() => hydrateLocal(body.current!), [html]);
   return (
     <div className="msg mine">
-      <div className={'bubble' + (stage ? ' lay-' + stage : '')}>{it.photo && <Photo src={it.photo} />}<p dangerouslySetInnerHTML={{ __html: inline(stage === 'out' ? it.text : text).replace(/\n/g, '<br>') }} /></div>
+      <div className={'bubble' + (stage ? ' lay-' + stage : '')}>{it.photo && <Photo src={it.photo} />}<p ref={body} dangerouslySetInnerHTML={{ __html: html }} /></div>
       {w && (
         <div className="meta">
           {w && <button className="mini stop" title="Stop" onClick={() => stopRequest(it.id)}><Icon n="stop" s={14} /></button>}
