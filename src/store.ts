@@ -840,17 +840,26 @@ export function escape() {
 }
 
 // ---------- boot ----------
+let connection = 0;
 export async function connect() {
+  const generation = ++connection;
+  S.online = false;
   relay?.stop();
   relay = null;
-  if (!S.pairing) { emit(); return; }
+  emit();
+  if (!S.pairing) return;
   let box;
-  try { box = await Box.make(S.pairing.key); } catch { S.pairing = null; S.pairError = 'Invalid code'; emit(); return; }
+  try { box = await Box.make(S.pairing.key); } catch {
+    if (generation !== connection) return;
+    S.pairing = null; S.pairError = 'Invalid code'; emit(); return;
+  }
+  if (generation !== connection) return;
   S.pairError = '';
   relay = new Relay(S.pairing, box, e => { try { onEvent(e); } catch (x) { console.error(x); } }, on => {
     const was = S.online;
     S.online = on;
     if (on && !was) hello();
+    if (on !== was) emit();
   });
   relay.start();
   emit();
@@ -864,7 +873,7 @@ export function pairWith(code: string) {
   return true;
 }
 export function unpair() {
-  LS.del('pairing'); S.pairing = null; S.pop = ''; relay?.stop(); relay = null; emit();
+  LS.del('pairing'); S.pairing = null; S.pop = ''; connect();
 }
 
 let hiddenAt = 0;
