@@ -329,20 +329,27 @@ export const quoteLine = (t: string) => {
   return f.length > 280 ? f.slice(0, 280) + '…' : f;
 };
 
-export async function sendText(text: string, m = S.mode) {
-  text = text.trim();
-  if (!text || !relay) return;
-  const q = S.quotes[m];
-  if (q) { text = '> ' + quoteLine(q) + '\n\n' + text; delete S.quotes[m]; }
-  const id = crypto.randomUUID().toUpperCase();
-  chat(m).push({ id, mine: true, text, status: 'sending' });
-  S.waiting[id] = { mode: m, at: Date.now(), acked: false, tries: 1, text };
-  saveChat(m); saveWaiting();
+// A composer send may finish after the owner has switched tabs or selected another quote.
+type ComposerSend = { quote?: string };
+function showSent(m: string, composer?: ComposerSend) {
+  if (composer && (m !== S.mode || viewOf(m) !== 'Chat')) return;
   if (m !== S.mode) switchTo(m);
   S.forceBottom = true;
   if (viewOf(m) !== 'Chat' && tabDef(m).views.includes('Chat')) setView('Chat', m);
+}
+
+export async function sendText(text: string, m = S.mode, composer?: ComposerSend) {
+  text = text.trim();
+  if (!text || !S.pairing) return;
+  const q = composer ? composer.quote : S.quotes[m];
+  if (q) { text = '> ' + quoteLine(q) + '\n\n' + text; if (!composer) delete S.quotes[m]; }
+  const id = crypto.randomUUID().toUpperCase();
+  chat(m).push({ id, mine: true, text, status: 'sending' });
+  S.waiting[id] = { mode: m, at: Date.now(), acked: false, tries: relay ? 1 : 0, text };
+  saveChat(m); saveWaiting();
+  showSent(m, composer);
   emit();
-  await relay.send('msg', { text, mode: m, replyDrafts: true, replyFallback: true }, { durable: true, id });
+  await relay?.send('msg', { text, mode: m, replyDrafts: true, replyFallback: true }, { durable: true, id });
 }
 // Photo: JPEG to the bot (type `photo`, like the iPhone app); it lands in the tab's session like a Telegram photo.
 // The bot's transcript turns it into "caption\n[The user attached a photo: path]..." which history shows as `Photo · caption`.
@@ -350,24 +357,22 @@ const PHOTO_RE = /^([\s\S]*?)\n?\[The user attached a photo: [^\]\n]+\]\n\[Open 
 const photoText = (caption: string) => caption ? 'Photo · ' + caption : 'Photo';
 const photoLabel = (t: string) => { const m = PHOTO_RE.exec(t); return m ? photoText(m[1].trim()) : t; };
 const photoBytes: Record<string, Uint8Array> = {};   // request id -> JPEG, for resends (memory only)
-export async function sendPhoto(jpg: Uint8Array, thumb: string, caption: string, m = S.mode) {
-  if (!relay) return;
+export async function sendPhoto(jpg: Uint8Array, thumb: string, caption: string, m = S.mode, composer?: ComposerSend) {
+  if (!S.pairing) return;
   caption = caption.trim();
   const id = crypto.randomUUID().toUpperCase();
   photoBytes[id] = jpg;
   chat(m).push({ id, mine: true, text: photoText(caption), status: 'sending', photo: thumb });
-  S.waiting[id] = { mode: m, at: Date.now(), acked: false, tries: 1, text: caption, photo: 'jpg' };
+  S.waiting[id] = { mode: m, at: Date.now(), acked: false, tries: relay ? 1 : 0, text: caption, photo: 'jpg' };
   saveChat(m); saveWaiting();
-  if (m !== S.mode) switchTo(m);
-  S.forceBottom = true;
-  if (viewOf(m) !== 'Chat' && tabDef(m).views.includes('Chat')) setView('Chat', m);
+  showSent(m, composer);
   emit();
-  await relay.send('photo', { ext: 'jpg', text: caption, mode: m, replyDrafts: true, replyFallback: true }, { attachment: jpg, durable: true, id });
+  await relay?.send('photo', { ext: 'jpg', text: caption, mode: m, replyDrafts: true, replyFallback: true }, { attachment: jpg, durable: true, id });
 }
 export async function resend(id: string) {
   const w = S.waiting[id];
   if (!w || !relay) return;
-  w.tries = (w.tries || 1) + 1; saveWaiting();
+  w.tries = (w.tries ?? 1) + 1; w.last = Date.now(); saveWaiting();
   const jpg = w.photo ? photoBytes[id] : null;
   if (w.photo && !jpg) { clearWaiting(id, 'failed'); emit(); return; }   // bytes lost on reload
   jpg
@@ -900,7 +905,10 @@ export async function connect() {
   relay = new Relay(S.pairing, box, e => { try { onEvent(e); } catch (x) { console.error(x); } }, on => {
     const was = S.online;
     S.online = on;
-    if (on && !was) hello();
+    if (on && !was) {
+      hello();
+      for (const [id, w] of Object.entries(S.waiting)) if (!w.acked && w.tries === 0) resend(id);
+    }
     if (on !== was) emit();
   });
   relay.start();
@@ -915,6 +923,10 @@ export function pairWith(code: string) {
   return true;
 }
 export function unpair() {
+  // Outstanding durable requests belong to this pairing only.
+  for (const id of Object.keys(S.waiting)) clearWaiting(id, 'failed');
+  S.drafts = {};
+  LS.del('directURL');
   LS.del('pairing'); S.pairing = null; S.pop = ''; connect();
 }
 

@@ -195,10 +195,13 @@ export function Composer() {
     if (!v.trim() && !a) return;
     i.value = ''; LS.del('draft.' + m); grow();
     reset();
-    if (a) { delete photo.att; emit(); }
+    const context = { quote: S.quotes[m] };
+    if (a) delete photo.att;
+    else delete S.quotes[m];
+    if (a || context.quote) emit();
     const go = (t: string) => {
       if (pairing !== S.pairing) return;
-      if (a) sendPhoto(a.jpg, a.thumb, t, m); else sendText(t, m);
+      if (a) sendPhoto(a.jpg, a.thumb, t, m, context); else sendText(t, m, context);
     };
     // the input is already free: a typo fix still in flight for this exact text gets up to 1.5 s
     if (hold) go(v);
