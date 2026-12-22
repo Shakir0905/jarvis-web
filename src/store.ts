@@ -618,6 +618,7 @@ export type XView = { kind: 'file' | 'diff' | 'turn'; title: string; loading?: b
 export const X = {
   tab: LS.get<'files' | 'changes'>('xp.tab', 'files'),
   split: LS.get('xp.split', false),
+  raw: false,
   rootIdx: {} as Record<string, number>,
   roots: {} as Record<string, string[]>,
   trees: {} as Record<string, { files: [string, number][]; truncated?: boolean }>,

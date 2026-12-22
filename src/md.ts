@@ -72,7 +72,7 @@ function tableRow(line: string) {
   return separated ? cells : [];
 }
 
-export function md(text: string): Block[] {
+export function md(text: string, doc = false): Block[] {
   const L = text.replace(/\r\n/g, '\n').split('\n');
   const out: Block[] = [];
   let html = '', para: string[] = [];
@@ -149,8 +149,8 @@ export function md(text: string): Block[] {
         continue;
       }
     }
-    const h = l.match(/^#{1,6}\s+(.*)$/);
-    if (h) { flush(); html += `<p><b>${inline(h[1])}</b></p>`; continue; }
+    const h = l.match(/^(#{1,6})\s+(.*)$/);
+    if (h) { flush(); html += doc ? `<h${Math.min(h[1].length, 4)}>${inline(h[2])}</h${Math.min(h[1].length, 4)}>` : `<p><b>${inline(h[2])}</b></p>`; continue; }
     para.push(l);
   }
   closeLists();

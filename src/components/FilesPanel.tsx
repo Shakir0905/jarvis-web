@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { S, X, emit, xKey, xLoad, xOpen } from '../store';
 import { LS } from '../ls';
+import { md } from '../md';
 import { ago, diffHTML, fmtSize, highlight, langOf } from '../code';
 import { Icon } from './Icon';
 
@@ -97,6 +98,8 @@ function View() {
     <div className="vh">
       <button className="mini" title="Back (Esc)" onClick={() => { X.view = null; emit(); }}><Icon n="left" s={12} /></button>
       <span className="vt" title={v.title}>{v.title}</span>
+      {!isDiff && /\.(md|markdown)$/i.test(v.data?.path || '') && <button className={'mini' + (X.raw ? ' on' : '')}
+        onClick={() => { X.raw = !X.raw; emit(); }}>Raw</button>}
       {isDiff && <button className={'mini' + (X.split ? ' on' : '')} onClick={() => { X.split = !X.split; LS.set('xp.split', X.split); emit(); }}>
         {X.split ? 'Split' : 'Unified'}</button>}
     </div>
@@ -107,7 +110,10 @@ function View() {
   else if (v.error) content = <div className="xempty">{v.error}</div>;
   else if (v.kind === 'file') {
     if (d.note) content = <div className="xempty">{d.note}</div>;
-    else {
+    else if (/\.(md|markdown)$/i.test(d.path) && !X.raw) {
+      const html = md(d.text, true).map(b => 'html' in b ? b.html : `<pre>${b.reply.text.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!))}</pre>`).join('');
+      content = <div className="vbody"><div className="bubble mdview" dangerouslySetInnerHTML={{ __html: html }} /></div>;
+    } else {
       const lines = highlight(d.text, langOf(d.path));
       if (lines.length > 1 && lines.at(-1) === '') lines.pop();
       content = <div className="vbody" dangerouslySetInnerHTML={{ __html: `<table class="src">${lines.map((l, i) => `<tr><td class="ln">${i + 1}</td><td class="cx">${l}</td></tr>`).join('')}</table>` }} />;
