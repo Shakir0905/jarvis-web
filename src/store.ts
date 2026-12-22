@@ -1090,3 +1090,11 @@ document.addEventListener('click', e => {
   const w = window.open('', '_blank');
   localUrl(el.dataset.p).then(u => { if (w) w.location.href = u; else window.open(u, '_blank'); }, () => w?.close());
 });
+// Selecting text with the mouse copies it (like the Linux primary selection); inputs are left alone.
+document.addEventListener('mouseup', e => {
+  if (e.button !== 0 || (e.target as HTMLElement).closest?.('input, textarea, [contenteditable]')) return;
+  setTimeout(() => {
+    const t = window.getSelection()?.toString().trim();
+    if (t) navigator.clipboard?.writeText(t).catch(() => {});
+  }, 0);
+});
