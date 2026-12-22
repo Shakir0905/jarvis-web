@@ -302,6 +302,8 @@ function mergeHistory(m: string, arr: Ev[]) {
   // keep reply links and states found locally
   const fresh: Item[] = [];
   const lastMine = hist.map(h => h.mine).lastIndexOf(true);
+  const lastReply = hist.map(h => h.mine).lastIndexOf(false);
+  const answered: string[] = [];   // the transcript already has a reply after it: its typing dot must not hang
   hist.forEach((h, k) => {
     const index = localKeys.indexOf(histKeys[k], cursor);
     const l = local[index];
@@ -313,6 +315,7 @@ function mergeHistory(m: string, arr: Ev[]) {
       h.replyTo = l.replyTo;
       h.status = l.status;
       h.photo = l.photo;
+      if (h.mine && k < lastReply && S.waiting[l.id]) answered.push(l.id);
       if (!h.mine && l.text.startsWith(h.text)) h.text = l.text;
     }
     else if (!h.mine && k > lastMine && local.length) fresh.push(h);   // a reply that came only through history sync
@@ -325,6 +328,7 @@ function mergeHistory(m: string, arr: Ev[]) {
   const tail = hist.length ? local.slice(cursor).filter(i => !pending.includes(i) && !head.includes(i) && !covered(i)) : [];
   chats[m] = [...head, ...hist, ...tail, ...pending];
   saveChat(m);
+  answered.forEach(id => clearWaiting(id));
 }
 function hashStr(s: string) {
   let h = 2166136261;
