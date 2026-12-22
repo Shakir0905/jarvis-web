@@ -1089,6 +1089,20 @@ document.addEventListener('click', e => {
   const el = (e.target as HTMLElement).closest?.('img.limg, a.lfile') as HTMLElement | null;
   if (!el?.dataset.p) return;
   e.preventDefault();
+  // images open full screen inside the app; click or Esc closes
+  if (el.tagName === 'IMG' && (el as HTMLImageElement).src) {
+    const box = document.createElement('div');
+    box.className = 'lbox';
+    const im = document.createElement('img');
+    im.src = (el as HTMLImageElement).src;
+    box.append(im);
+    const close = () => { box.remove(); document.removeEventListener('keydown', esc); };
+    const esc = (k: KeyboardEvent) => { if (k.key === 'Escape') close(); };
+    box.onclick = close;
+    document.addEventListener('keydown', esc);
+    document.body.append(box);
+    return;
+  }
   const w = window.open('', '_blank');
   localUrl(el.dataset.p).then(u => { if (w) w.location.href = u; else window.open(u, '_blank'); }, () => w?.close());
 });
