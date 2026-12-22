@@ -8,7 +8,7 @@ import { LOCAL_TABS, TABS, TAB_GROUPS, tabDef } from './tabs';
 
 export type Item = { id: string; mine: boolean; text: string; status?: string; replyTo?: string; options?: { title: string; reply: string }[]; photo?: string };
 export type Session = { mode: string; label: string };
-export type Waiting = { mode: string; at: number; acked: boolean; tries: number; text: string; last?: number; photo?: string };
+export type Waiting = { mode: string; at: number; acked: boolean; tries: number; text: string; last?: number; seen?: number; photo?: string };
 export type Card = Record<string, any>;
 
 export const FOOD = 'korzina';
@@ -257,6 +257,7 @@ function applyEfforts(e: Ev) {
 }
 function markAcked(id: string) {
   const w = S.waiting[id];
+  if (w) w.seen = Date.now();
   if (!w || w.acked) return;
   w.acked = true; saveWaiting();
   const it = chat(w.mode).find(i => i.id === id);
@@ -407,7 +408,9 @@ setInterval(() => {
   const now = Date.now();
   let changed = false;
   for (const [id, w] of Object.entries(S.waiting)) {
-    if (now - w.at > 6 * 3600e3) { clearWaiting(id); changed = true; continue; }
+    // accepted but silent for 20 min (no draft, progress or reply): the turn ended without an answer for it
+    const quiet = w.acked && now - Math.max(w.seen || 0, w.at, S.drafts[id]?.at || 0) > 20 * 60e3;
+    if (now - w.at > 6 * 3600e3 || quiet) { clearWaiting(id); changed = true; continue; }
     if (!w.acked && S.online && now - (w.last || w.at) > 20e3 && (w.tries || 1) < 60) { w.last = now; resend(id); }
   }
   for (const [id, d] of Object.entries(S.drafts)) if (now - d.at > 10 * 60e3 && !S.waiting[id]) { delete S.drafts[id]; changed = true; }
