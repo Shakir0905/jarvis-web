@@ -426,6 +426,7 @@ export function settleTab() {
 }
 export function switchTo(m: string) {
   if (m === S.mode) return;
+  replySwap(S.mode, m);
   S.mode = m; LS.set('lastSession', m); LS.set('mode', m);
   const gi = tabGroups().findIndex(g => g.includes(m));
   if (gi >= 0) LS.set('groupLast', { ...LS.get<Record<string, string>>('groupLast', {}), [gi]: m });
@@ -705,15 +706,23 @@ export const R = { chat: null as null | { mode: string; id: number }, text: '', 
 export function replyToggle(min: boolean) {
   R.min = min; LS.set('reply.min', min);
   if (!min && !replyChat()) {
-    const n = incoming()[0] || Object.entries(W.data).flatMap(([mode, v]) => (v.chats || []).map(chat => ({ mode, chat }))).sort((a, b) => b.chat.at - a.chat.at)[0];
+    const n = incoming()[0] || (W.data[S.mode]?.chats || []).map(chat => ({ mode: S.mode, chat })).sort((a, b) => b.chat.at - a.chat.at)[0];
     if (n) { replyOpen(n.mode, n.chat.id); return; }
   }
   emit();
 }
-// unread incoming messages not handled yet (newest first)
-export function incoming() {
+// each session keeps its own chats panel: switching tabs parks the open chat and its draft, and brings back the tab's own
+type ReplySlot = { chat: null | { mode: string; id: number }; text: string; token: string; error: string };
+const replySlots: Record<string, ReplySlot> = {};
+function replySwap(from: string, to: string) {
+  replySlots[from] = { chat: R.chat, text: R.text, token: R.token, error: R.error };
+  Object.assign(R, replySlots[to] || { chat: null, text: '', token: '', error: '' }, { busy: false });
+  if (!R.chat) { const n = incoming(to)[0]; if (n) replyOpen(n.mode, n.chat.id); }
+}
+// unread incoming messages of this session not handled yet (newest first)
+export function incoming(only = S.mode) {
   const out: { mode: string; chat: WorkChat }[] = [];
-  for (const [mode, v] of Object.entries(W.data)) for (const c of v.chats || [])
+  for (const [mode, v] of Object.entries(W.data)) if (mode === only) for (const c of v.chats || [])
     if (c.unread > 0 && c.msgs[c.msgs.length - 1]?.who !== 'me' && !R.seen.includes(seenKey(c))) out.push({ mode, chat: c });
   return out.sort((a, b) => b.chat.at - a.chat.at);
 }
@@ -737,6 +746,7 @@ export async function replyDraft(ask = '') {
   try {
     const d = await wfRequest('wf_draft', { mode: at.mode, chat: at.id, ask, draft: ask ? R.text : '' }, 60e3);
     if (R.chat === at) { R.text = d.text; R.token = d.token; }
+    else if (replySlots[at.mode]?.chat === at) Object.assign(replySlots[at.mode], { text: d.text, token: d.token });
   } catch (e) { if (R.chat === at) R.error = (e as Error).message; }
   if (R.chat === at) R.busy = false;
   emit();
@@ -753,7 +763,8 @@ export async function replySend() {
     if (st === 'sent' || Date.now() - t0 > 120e3) clearInterval(w);
     else if (st === 'failed') {
       clearInterval(w); delete S.sendStates[token];
-      Object.assign(R, { chat: at, text, token, busy: false, error: 'Not sent, tap again' }); emit();
+      const back = { chat: at, text, token, busy: false, error: 'Not sent, tap again' };
+      if (at && at.mode !== S.mode) replySlots[at.mode] = back; else { Object.assign(R, back); emit(); }
     }
   }, 1000);
 }
