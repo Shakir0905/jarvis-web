@@ -427,12 +427,13 @@ export function settleTab() {
 export function switchTo(m: string) {
   if (m === S.mode) return;
   replySwap(S.mode, m);
+  X.parked[S.mode] = X.view;
   S.mode = m; LS.set('lastSession', m); LS.set('mode', m);
   const gi = tabGroups().findIndex(g => g.includes(m));
   if (gi >= 0) LS.set('groupLast', { ...LS.get<Record<string, string>>('groupLast', {}), [gi]: m });
   delete S.unread[m]; LS.set('unread', S.unread);
   S.pop = '';
-  X.view = null;
+  X.view = X.parked[m] ?? null;
   emit();
   clearTimeout(settleTimer);
   settleTimer = window.setTimeout(settleTab, 200);
@@ -619,6 +620,7 @@ export const X = {
   tab: LS.get<'files' | 'changes'>('xp.tab', 'files'),
   split: LS.get('xp.split', false),
   raw: false,
+  parked: {} as Record<string, XView | null>,
   rootIdx: {} as Record<string, number>,
   roots: {} as Record<string, string[]>,
   trees: {} as Record<string, { files: [string, number][]; truncated?: boolean }>,
@@ -652,19 +654,36 @@ export async function xLoad(what: 'files' | 'changes', force = false) {
   emit();
 }
 
+// the open file of each tab survives tab switches (parked) and reloads (xp.open)
+export function xClose() {
+  X.view = null;
+  LS.set('xp.open', { ...LS.get<Record<string, unknown>>('xp.open', {}), [S.mode]: null });
+}
+
+export function xRestore(tries = 20) {
+  if (!relay) { if (tries > 0) setTimeout(() => xRestore(tries - 1), 1000); return; }
+  const o = LS.get<Record<string, { kind: XView['kind']; title: string; path?: string; commit?: string } | null>>('xp.open', {})[S.mode];
+  if (!X.view && o) xOpen(o.kind, o);
+}
+
 export async function xOpen(kind: XView['kind'], args: { title: string; path?: string; commit?: string; anchor?: string | null }) {
   const mode = S.mode, root = X.rootIdx[mode] ?? 0;
   X.view = { kind, title: args.title, loading: true, anchor: args.anchor, path: args.path };
+  LS.set('xp.open', { ...LS.get<Record<string, unknown>>('xp.open', {}), [mode]: kind === 'turn' ? null
+    : { kind, title: args.title, path: args.path, commit: args.commit } });
   emit();
+  const put = (v: XView) => {
+    if (S.mode === mode) { if (X.view?.title === args.title) X.view = v; }
+    else if (X.parked[mode]?.title === args.title) X.parked[mode] = v;
+  };
   try {
     let d;
     if (kind === 'file') d = await wfRequest('wf_file', { mode, root, path: args.path });
     else if (kind === 'turn') d = await wfRequest('wf_turn', { mode }, 60e3);
     else d = await wfRequest('wf_diff', { mode, root, commit: args.commit || '' }, 60e3);
-    if (X.view?.title !== args.title) return;
-    X.view = { kind, title: args.title, data: d, path: args.path, anchor: args.anchor };
+    put({ kind, title: args.title, data: d, path: args.path, anchor: args.anchor });
   } catch (e) {
-    if (X.view?.title === args.title) X.view = { kind, title: args.title, error: (e as Error).message };
+    put({ kind, title: args.title, error: (e as Error).message });
   }
   emit();
 }
@@ -900,7 +919,7 @@ export async function docOpen(file: Ev) {
 export const escHooks: (() => boolean)[] = [];
 export function escape() {
   if (S.pop) S.pop = '';
-  else if (viewOf() === 'Files' && X.view) X.view = null;
+  else if (viewOf() === 'Files' && X.view) xClose();
   else if (escHooks.some(f => f())) return true;
   else if (S.mode === 'docs' && D.sel) D.sel = '';
   else if (viewOf() !== tabDef(S.mode).views[0]) { setView(tabDef(S.mode).views[0]); return true; }

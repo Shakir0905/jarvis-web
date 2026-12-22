@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { S, X, emit, xKey, xLoad, xOpen } from '../store';
+import { S, X, emit, xClose, xKey, xLoad, xOpen, xRestore } from '../store';
 import { LS } from '../ls';
 import { md } from '../md';
 import { ago, diffHTML, fmtSize, highlight, langOf } from '../code';
@@ -9,6 +9,7 @@ import { Icon } from './Icon';
 export function ProjectFiles() {
   const rs = X.roots[S.mode] || [];
   const ri = X.rootIdx[S.mode] ?? 0;
+  useEffect(() => { xRestore(); }, [S.mode]);
   const setTab = (t: 'files' | 'changes') => { X.tab = t; LS.set('xp.tab', t); emit(); xLoad(t); };
   return (
     <section id="xp" className={'pview' + (X.view ? ' wide' : '')}>
@@ -19,7 +20,7 @@ export function ProjectFiles() {
         </div>
         <span className="grow" />
         {rs.length > 1
-          ? <select id="xproot" value={ri} onChange={e => { X.rootIdx[S.mode] = +e.target.value; X.view = null; emit(); xLoad(X.tab); }}>
+          ? <select id="xproot" value={ri} onChange={e => { X.rootIdx[S.mode] = +e.target.value; xClose(); emit(); xLoad(X.tab); }}>
               {rs.map((r, i) => <option key={r} value={i}>{r}</option>)}</select>
           : rs.length ? <div className="xroot" title={rs[0]}>{rs[0]}</div> : null}
         <button className="mini" title="Reload" onClick={() => xLoad(X.tab, true)}><Icon n="reload" s={14} /></button>
@@ -96,7 +97,7 @@ function View() {
   });
   const head = (
     <div className="vh">
-      <button className="mini" title="Back (Esc)" onClick={() => { X.view = null; emit(); }}><Icon n="left" s={12} /></button>
+      <button className="mini" title="Back (Esc)" onClick={() => { xClose(); emit(); }}><Icon n="left" s={12} /></button>
       <span className="vt" title={v.title}>{v.title}</span>
       {!isDiff && /\.(md|markdown)$/i.test(v.data?.path || '') && <button className={'mini' + (X.raw ? ' on' : '')}
         onClick={() => { X.raw = !X.raw; emit(); }}>Raw</button>}
