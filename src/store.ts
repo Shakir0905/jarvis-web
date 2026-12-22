@@ -722,10 +722,12 @@ export function replyOpen(mode: string, id: number) {
   R.chat = { mode, id }; R.text = ''; R.token = ''; R.error = ''; R.min = false; LS.set('reply.min', false);
   replyDraft();
 }
-export function replyClose(done = true) {
+export function replyClose(done = true, next = true) {
   const c = replyChat();
   if (done && c) { R.seen = [...R.seen.filter(k => k !== seenKey(c)), seenKey(c)].slice(-300); LS.set('reply.seen', R.seen); }
-  R.chat = null; R.text = ''; R.token = '';
+  R.text = ''; R.token = '';
+  if (!next) { emit(); return; }
+  R.chat = null;
   const n = incoming()[0]; if (n) replyOpen(n.mode, n.chat.id);
   emit();
 }
@@ -745,7 +747,7 @@ export async function replySend() {
   S.edits[token] = text;
   // optimistic: the panel moves on at once; a failed send brings the chat back with the same text
   sendReplyDraft(token, '');
-  replyClose();
+  replyClose(true, false);  // stay on this chat: jumping to the next incoming one looked like a wrong send
   const t0 = Date.now(), w = window.setInterval(() => {
     const st = S.sendStates[token];
     if (st === 'sent' || Date.now() - t0 > 120e3) clearInterval(w);
