@@ -1,5 +1,6 @@
 // Stroke icons (24 grid). Bot payloads carry SF Symbol names; SF maps them to the closest one here.
 const P: Record<string, string> = {
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   pan: 'M3 11h13a0 0 0 0 1 0 0 6.5 6.5 0 0 1-13 0zM16 12.5h5M7 7c0-1 1-1.5 1-3M11 7c0-1 1-1.5 1-3',
   fan: 'M12 12m-2 0a2 2 0 1 0 4 0 2 2 0 1 0-4 0M12 10c-1-3 0-7 3-7 2 0 2 3-1 6M14 12c3-1 7 0 7 3 0 2-3 2-6-1M12 14c1 3 0 7-3 7-2 0-2-3 1-6M10 12c-3 1-7 0-7-3 0-2 3-2 6 1',
   bag: 'M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2',

@@ -1,6 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { S, chat, chatRevision, useStore, emit, hydrateLocal, fixText as remoteFix, replySendStatus, sendReplyDraft, sendText, stopRequest, type Item } from '../store';
-import { inline, md, mdCached, type Block } from '../md';
+import { CHECK_SVG, inline, md, mdCached, type Block } from '../md';
 import { fix } from '../layout';
 import { ChatPins } from './Cards';
 import { Icon } from './Icon';
@@ -31,7 +31,7 @@ function askTypo(t: string) {
 }
 
 function flash(el: HTMLElement) {
-  if (el.tagName === 'BUTTON') { if (el.textContent === 'Copied') return; const t = el.textContent; el.textContent = 'Copied'; setTimeout(() => (el.textContent = t), 1200); }
+  if (el.tagName === 'BUTTON') { if (el.dataset.done) return; const t = el.innerHTML; el.dataset.done = '1'; el.innerHTML = CHECK_SVG; setTimeout(() => { el.innerHTML = t; delete el.dataset.done; }, 1200); }
   else { el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 600); }
 }
 
@@ -210,8 +210,9 @@ function ReplyCard({ token, dest, text }: { token: string; dest: string; text: s
       <textarea ref={ref} className="redit" rows={Math.min(10, v.split('\n').length + 1)} defaultValue={v} readOnly={st !== 'ready'}
         onChange={e => { S.edits[token] = e.target.value; }} />
       <div className="ract">
-        <button className="mini" onClick={e => { const b = e.currentTarget; navigator.clipboard.writeText(ref.current?.value || '').then(() => flash(b)); }}>Copy</button>
-        <button className="mini rsend" disabled={st !== 'ready'} onClick={() => { sendReplyDraft(token, text); emit(); }}>{LABEL[st] || 'Send'}</button>
+        <button className="mini" title="Copy" onClick={e => { const b = e.currentTarget; navigator.clipboard.writeText(ref.current?.value || '').then(() => flash(b)); }}><Icon n="copy" s={15} /></button>
+        <button className="mini rsend" title={LABEL[st] || 'Send'} disabled={st !== 'ready'} onClick={() => { sendReplyDraft(token, text); emit(); }}>
+          {st === 'sent' ? <Icon n="check" s={15} /> : st === 'failed' ? <Icon n="x" s={15} /> : st === 'sending' ? '…' : <Icon n="send" s={15} />}</button>
       </div>
     </div>
   );

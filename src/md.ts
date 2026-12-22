@@ -1,4 +1,6 @@
 // Small markdown for bot replies -> escaped HTML blocks; reply-id fences become interactive reply cards.
+export const COPY_SVG = '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg>';
+export const CHECK_SVG = '<svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 export const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
 // status glyphs in text (✓ ✗ ▷ ↻ ＋) drawn as crisp line icons instead of font characters
@@ -115,7 +117,7 @@ export function md(text: string, doc = false): Block[] {
       const code = body.join('\n');
       const rid = info.trim().match(/^reply-id ([a-f0-9]{32}) (.+)$/);
       if (rid) { closeLists(); if (html) out.push({ html }); html = ''; out.push({ reply: { token: rid[1], dest: rid[2], text: code } }); }
-      else html += `<div class="code"><button class="mini copybtn" data-copy="${esc(code)}">Copy</button><pre>${esc(code)}</pre></div>`;
+      else html += `<div class="code"><button class="mini copybtn" title="Copy" data-copy="${esc(code)}">${COPY_SVG}</button><pre>${esc(code)}</pre></div>`;
       continue;
     }
     const qn = l.match(/^([^\n]{1,120}):\s*$/);
