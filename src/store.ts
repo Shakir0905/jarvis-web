@@ -1038,7 +1038,7 @@ export function localUrl(path: string): Promise<string> {
         await relay?.directReady();
         if (!pairing || pairing !== S.pairing) throw new Error('Offline');
         const id = crypto.randomUUID().toUpperCase();
-        const d = await wfRequest('wf_local', { path }, /\.(mp4|m4v|mov|webm)$/i.test(path) ? 90e3 : 25e3, id);
+        const d = await wfRequest('wf_local', { path }, /\.(mp4|m4v|mov|webm)$/i.test(path) ? 90e3 : 60e3, id);
         // bytes over the open chat socket: Local Network Access blocks fetches to the tailnet origin
         if (typeof d.b64 === 'string') return URL.createObjectURL(new Blob([Uint8Array.from(atob(d.b64), c => c.charCodeAt(0)) as BlobPart], { type: d.type }));
         if (!/^https:\/\//.test(d.url || '')) throw new Error('Bad attachment');
