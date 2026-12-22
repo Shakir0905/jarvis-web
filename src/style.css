@@ -204,6 +204,7 @@ th { color: var(--dim); font-weight: 500; }
 #input { min-width: 0; scrollbar-width: none; flex: 1; background: none; border: 0; outline: none; resize: none; padding: 6px 0; max-height: 240px; line-height: 1.45; }
 #input::placeholder { color: var(--dim); opacity: .7; }
 #composer { align-items: flex-end; gap: 10px; }
+.pattrow { display: flex; flex-wrap: wrap; gap: 8px; }
 .patt { position: relative; flex: none; margin: 4px 0; }
 .patt img { display: block; height: 48px; max-width: 96px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
 .patt button { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 50%; font-size: 10px; line-height: 18px;

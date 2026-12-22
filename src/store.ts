@@ -129,6 +129,15 @@ function onEvent(e: Ev) {
     case 'fixed': { const p = wfPending.get(re); if (p) { wfPending.delete(re); clearTimeout(p.t); p.resolve(String(e.text ?? '')); } return; }
     case 'wf_data': wfData(e); return;
     case 'work_chats': chatsAll(); return;
+    case 'unread_counts': {
+      const t = assemble(e);
+      let counts: Record<string, number> = {};
+      try { counts = JSON.parse(t || '').counts || {}; } catch { return; }
+      let changed = false;
+      for (const m of Object.keys(S.unread)) if (!counts[m]) { delete S.unread[m]; changed = true; }
+      if (changed) { LS.set('unread', S.unread); emit(); }
+      return;
+    }
     case 'goto': if (e.mode && S.mode !== e.mode) switchTo(String(e.mode)); return;  // server asks to open a session (its result is ready)
     case 'jobs_data': jobsData(e); return;
     case 'ack': case 'live': case 'progress': markAcked(re); break;
@@ -354,21 +363,25 @@ export async function sendText(text: string, m = S.mode, composer?: ComposerSend
 }
 // Photo: JPEG to the bot (type `photo`, like the iPhone app); it lands in the tab's session like a Telegram photo.
 // The bot's transcript turns it into "caption\n[The user attached a photo: path]..." which history shows as `Photo · caption`.
-const PHOTO_RE = /^([\s\S]*?)\n?\[The user attached a photo: [^\]\n]+\]\n\[Open it with the Read tool to see it\.\]$/;
-const photoText = (caption: string) => caption ? 'Photo · ' + caption : 'Photo';
-const photoLabel = (t: string) => { const m = PHOTO_RE.exec(t); return m ? photoText(m[1].trim()) : t; };
-const photoBytes: Record<string, Uint8Array> = {};   // request id -> JPEG, for resends (memory only)
-export async function sendPhoto(jpg: Uint8Array, thumb: string, caption: string, m = S.mode, composer?: ComposerSend) {
-  if (!S.pairing) return;
+const PHOTO_RE = /^([\s\S]*?)\n?((?:\[The user attached a photo: [^\]\n]+\]\n)+)\[Open (?:it|them) with the Read tool to see (?:it|them)\.\]$/;
+const photoText = (caption: string, n = 1) => (n > 1 ? `Photos (${n})` : 'Photo') + (caption ? ' · ' + caption : '');
+const photoLabel = (t: string) => { const m = PHOTO_RE.exec(t); return m ? photoText(m[1].trim(), m[2].split('\n').length - 1) : t; };
+const photoBytes: Record<string, Uint8Array> = {};   // request id -> JPEG(s), for resends (memory only)
+const photoSizes: Record<string, number[]> = {};     // request id -> album part sizes (several photos in one blob)
+const photoParams = (id: string) => photoSizes[id]?.length > 1 ? { sizes: photoSizes[id] } : {};
+export async function sendPhoto(atts: { jpg: Uint8Array; thumb: string }[], caption: string, m = S.mode, composer?: ComposerSend) {
+  if (!S.pairing || !atts.length) return;
   caption = caption.trim();
   const id = crypto.randomUUID().toUpperCase();
-  photoBytes[id] = jpg;
-  chat(m).push({ id, mine: true, text: photoText(caption), status: 'sending', photo: thumb });
+  const jpg = new Uint8Array(atts.reduce((n, a) => n + a.jpg.length, 0));
+  atts.reduce((o, a) => (jpg.set(a.jpg, o), o + a.jpg.length), 0);
+  photoBytes[id] = jpg; photoSizes[id] = atts.map(a => a.jpg.length);
+  chat(m).push({ id, mine: true, text: photoText(caption, atts.length), status: 'sending', photo: atts[0].thumb });
   S.waiting[id] = { mode: m, at: Date.now(), acked: false, tries: relay ? 1 : 0, text: caption, photo: 'jpg' };
   saveChat(m); saveWaiting();
   showSent(m, composer);
   emit();
-  await relay?.send('photo', { ext: 'jpg', text: caption, mode: m, replyDrafts: true, replyFallback: true }, { attachment: jpg, durable: true, id });
+  await relay?.send('photo', { ext: 'jpg', text: caption, mode: m, replyDrafts: true, replyFallback: true, ...photoParams(id) }, { attachment: jpg, durable: true, id });
 }
 export async function resend(id: string) {
   const w = S.waiting[id];
@@ -377,7 +390,7 @@ export async function resend(id: string) {
   const jpg = w.photo ? photoBytes[id] : null;
   if (w.photo && !jpg) { clearWaiting(id, 'failed'); emit(); return; }   // bytes lost on reload
   jpg
-    ? await relay.send('photo', { ext: 'jpg', text: w.text, mode: w.mode, replyDrafts: true, replyFallback: true }, { attachment: jpg, durable: true, id })
+    ? await relay.send('photo', { ext: 'jpg', text: w.text, mode: w.mode, replyDrafts: true, replyFallback: true, ...photoParams(id) }, { attachment: jpg, durable: true, id })
     : await relay.send('msg', { text: w.text, mode: w.mode, replyDrafts: true, replyFallback: true }, { durable: true, id });
   const it = chat(w.mode).find(i => i.id === id);
   if (it && S.waiting[id] === w && !w.acked) { it.status = 'sending'; saveChat(w.mode); emit(); }
@@ -404,6 +417,7 @@ let switchTimer = 0, settleTimer = 0, cardsAt = 0;
 function requestCards() {
   if (!relay) return;
   cardsAt = Date.now();
+  if (Object.keys(S.unread).length) relay.send('unread_counts');   // read on the iPhone -> the dot goes out here too
   relay.send('today');
 }
 

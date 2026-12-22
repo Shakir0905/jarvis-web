@@ -8,7 +8,7 @@ import { Icon } from './Icon';
 
 type Att = { jpg: Uint8Array; thumb: string };
 // TabScreen remounts on every tab switch. Keep unsent photos with the pairing.
-type PhotoDraft = { att?: Att; pending?: Promise<Att | null> };
+type PhotoDraft = { atts?: Att[]; pending?: Promise<unknown> };
 const photos = new WeakMap<object, Map<string, PhotoDraft>>();
 function photoDraft(pairing: object, mode: string) {
   let tabs = photos.get(pairing);
@@ -35,10 +35,11 @@ async function toAtt(f: Blob): Promise<Att | null> {
     return blob ? { jpg: new Uint8Array(await blob.arrayBuffer()), thumb } : null;
   } catch { return null; } finally { img?.close(); }
 }
-const imageOf = (dt: DataTransfer | null) => [...(dt?.files || [])].find(f => f.type.startsWith('image/'));
+const imagesOf = (dt: DataTransfer | null) => [...(dt?.files || [])].filter(f => f.type.startsWith('image/'));
+const MAX_PHOTOS = 8;
 
 // Enter sends, Shift+Enter breaks the line, Tab takes the suggested prompt; the draft is kept per tab.
-// Ctrl+V or drag-drop of an image attaches it (one per tab), sent as a photo with the text as caption.
+// Ctrl+V or drag-drop of images attaches them (up to 8 per tab), sent as one album with the text as caption.
 // Mic: tap to record, tap to stop; the bot's whisper text lands in the input for review, never sent by itself.
 // Russian typed on the English layout is fixed in the whole text (mixed too) after a 700 ms pause and again right before sending.
 // Then Cyrillic text goes to the bot for a typo fix (DeepSeek flash), applied only if the input is still the same; Send waits for it up to 1.5 s.
@@ -46,14 +47,16 @@ export function Composer() {
   const ref = useRef<HTMLTextAreaElement>(null);
   const mode = S.mode, pairing = S.pairing!;
   const photo = photoDraft(pairing, mode);
-  const attach = async (f: Blob) => {
-    const pending = photo.pending = toAtt(f);
-    const result = await pending;
-    if (pending !== photo.pending) return;
-    delete photo.pending;
-    if (result) { photo.att = result; emit(); }
+  const attach = (fs: Blob[]) => {
+    if (!fs.length) return;
+    const p: Promise<unknown> = Promise.all(fs.map(toAtt)).then(rs => {
+      photo.atts = [...(photo.atts || []), ...rs.filter((r): r is Att => !!r)].slice(0, MAX_PHOTOS);
+      if (photo.pending === p) delete photo.pending;
+      emit();
+    });
+    photo.pending = p;
   };
-  const att = photo.att;
+  const atts = photo.atts || [], att = atts.length > 0;
   const lay = useRef({ timer: 0, animation: 0, retry: 0, hold: false, anim: false });
   const reset = () => {
     const l = lay.current;
@@ -69,8 +72,8 @@ export function Composer() {
     const drop = (e: DragEvent) => {
       if (!e.dataTransfer?.types.includes('Files')) return;
       e.preventDefault();
-      const f = imageOf(e.dataTransfer);
-      if (f) { attach(f); ref.current?.focus(); }
+      const fs = imagesOf(e.dataTransfer);
+      if (fs.length) { attach(fs); ref.current?.focus(); }
     };
     window.addEventListener('dragover', over); window.addEventListener('drop', drop);
     return () => { window.removeEventListener('dragover', over); window.removeEventListener('drop', drop); };
@@ -185,23 +188,23 @@ export function Composer() {
     const i = ref.current!;
     if (photo.pending) {
       const text = i.value;
-      photo.pending.then(result => {
-        if (result && result === photo.att && ref.current?.value === text && mode === S.mode) sendMessage();
+      photo.pending.then(() => {
+        if (!photo.pending && photo.atts?.length && ref.current?.value === text && mode === S.mode) sendMessage();
       });
       return;
     }
     const hold = lay.current.hold, v = hold ? i.value : fix(i.value);   // an undone fix is sent as typed
-    const m = mode, T = typo.current, a = photo.att;
+    const m = mode, T = typo.current, a = photo.atts?.length ? photo.atts : null;
     if (!v.trim() && !a) return;
     i.value = ''; LS.del('draft.' + m); grow();
     reset();
     const context = { quote: S.quotes[m] };
-    if (a) delete photo.att;
+    if (a) delete photo.atts;
     else delete S.quotes[m];
     if (a || context.quote) emit();
     const go = (t: string) => {
       if (pairing !== S.pairing) return;
-      if (a) sendPhoto(a.jpg, a.thumb, t, m, context); else sendText(t, m, context);
+      if (a) sendPhoto(a, t, m, context); else sendText(t, m, context);
     };
     // the input is already free: a typo fix still in flight for this exact text gets up to 1.5 s
     if (hold) go(v);
@@ -217,16 +220,17 @@ export function Composer() {
           <button title="Cancel reply" onClick={() => { delete S.quotes[S.mode]; emit(); }}><Icon n="x" s={14} /></button></div>
       )}
       {att && (
-        <div className="patt">
-          <img src={att.thumb} alt="" />
-          <button title="Remove" onClick={() => { delete photo.pending; delete photo.att; emit(); ref.current?.focus({ preventScroll: true }); }}><Icon n="x" s={14} /></button>
+        <div className="pattrow">{atts.map((x, k) => (
+          <div className="patt" key={x.thumb.length + ':' + k}>
+            <img src={x.thumb} alt="" />
+            <button title="Remove" onClick={() => { photo.atts = atts.filter(y => y !== x); emit(); ref.current?.focus({ preventScroll: true }); }}><Icon n="x" s={14} /></button>
+          </div>))}
         </div>
       )}
       <textarea id="input" ref={ref} rows={1} placeholder={att ? 'Caption' : sug ? `${sug}  ·  Tab` : `Message ${label(S.mode)}`} spellCheck
         onPaste={e => {
-          const it = [...e.clipboardData.items].find(x => x.kind === 'file' && x.type.startsWith('image/'));
-          const f = it?.getAsFile();
-          if (f) { e.preventDefault(); attach(f); }
+          const fs = [...e.clipboardData.items].filter(x => x.kind === 'file' && x.type.startsWith('image/')).map(x => x.getAsFile()).filter((f): f is File => !!f);
+          if (fs.length) { e.preventDefault(); attach(fs); }
         }}
         onCompositionStart={reset}
         onInput={e => {
