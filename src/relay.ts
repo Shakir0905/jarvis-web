@@ -5,6 +5,11 @@ import { LS, sleep } from './ls';
 const LIMIT = 3900;
 const FALLBACK_TYPES = new Set(['reply', 'reply_options', 'reply_recovery', 'history', 'effort', 'reply_draft', 'wf_data']);
 export type Ev = Record<string, any>;
+// the local copy on MSI reaches bloody through an ssh tunnel (localhost:8792, fast) instead of the slow tailnet relay
+const TUNNEL = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
+export function viaTunnel(url: string) {
+  return TUNNEL ? url.replace(/^(https|wss):\/\/[^/]+\/jarvis-music(?=\/)/, (_, p) => (p === 'wss' ? 'ws' : 'http') + '://127.0.0.1:8792') : url;
+}
 
 export class Relay {
   base: string;
@@ -38,7 +43,7 @@ export class Relay {
   direct(delay = 1) {
     if (!this.wsUrl || this.ws || this.ctrl.signal.aborted) return;
     let ws: WebSocket;
-    try { ws = new WebSocket(this.wsUrl); } catch { return; }
+    try { ws = new WebSocket(viaTunnel(this.wsUrl)); } catch { return; }
     this.ws = ws;
     let opened = false;
     ws.onopen = () => { if (this.ws !== ws) return; opened = true; delay = 1; this.onOnline(true); };

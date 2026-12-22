@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import { Box, enc, hex, parsePairing, type Pairing } from './crypto';
 import { LS } from './ls';
-import { Relay, type Ev } from './relay';
+import { Relay, viaTunnel, type Ev } from './relay';
 import { LOCAL_TABS, TABS, TAB_GROUPS, tabDef } from './tabs';
 
 export type Item = { id: string; mine: boolean; text: string; status?: string; replyTo?: string; options?: { title: string; reply: string }[]; photo?: string };
@@ -620,7 +620,7 @@ async function wfData(e: Ev) {
     if (e.error) throw new Error(e.error);
     if (e.url) {
       if (!/^https:\/\//.test(e.url)) throw new Error('Bad attachment');
-      const r = await fetch(e.url, { cache: 'no-store' });
+      const r = await fetch(viaTunnel(e.url), { cache: 'no-store' });
       if (!r.ok) throw new Error('Download failed');
       const box = await Box.make(S.pairing!.key);
       p.resolve((await box.inflate(new Uint8Array(await r.arrayBuffer()))).data);
@@ -894,7 +894,7 @@ async function jobsData(e: Ev) {
     if (e.error) throw new Error(e.error);
     if (e.unchanged) return p.resolve(null);
     if (!e.url || !/^https:\/\//.test(e.url)) throw new Error('Bad attachment');
-    const r = await fetch(e.url, { cache: 'no-store' });
+    const r = await fetch(viaTunnel(e.url), { cache: 'no-store' });
     if (!r.ok) throw new Error('Download failed');
     const box = await Box.make(S.pairing!.key);
     const raw = await box.decrypt(new Uint8Array(await r.arrayBuffer()), enc.encode('jobs:' + e.re));
@@ -1042,7 +1042,7 @@ export function localUrl(path: string): Promise<string> {
         // bytes over the open chat socket: Local Network Access blocks fetches to the tailnet origin
         if (typeof d.b64 === 'string') return URL.createObjectURL(new Blob([Uint8Array.from(atob(d.b64), c => c.charCodeAt(0)) as BlobPart], { type: d.type }));
         if (!/^https:\/\//.test(d.url || '')) throw new Error('Bad attachment');
-        const r = await fetch(d.url, { cache: 'no-store' });
+        const r = await fetch(viaTunnel(d.url), { cache: 'no-store' });
         if (!r.ok) throw new Error('Download failed');
         const box = await Box.make(pairing.key);
         const u8 = await box.decrypt(new Uint8Array(await r.arrayBuffer()), new TextEncoder().encode('local:' + id));
