@@ -165,6 +165,9 @@ function onEvent(e: Ev) {
       if (text == null) break;
       const m = e.mode || S.waiting[re]?.mode;
       if (!m) break;
+      // turns of one session run in order: older requests still waiting were merged into this turn or lost
+      const sentAt = S.waiting[re]?.at;
+      if (sentAt) for (const [id, w] of Object.entries(S.waiting)) if (id !== re && w.mode === m && w.acked && w.at < sentAt) clearWaiting(id);
       clearWaiting(re);
       const content = e.empty || !text ? 'No reply' : text;
       const c = chat(m);
