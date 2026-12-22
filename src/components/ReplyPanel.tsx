@@ -1,7 +1,7 @@
 import { Icon } from './Icon';
 import { useEffect, useRef, useState } from 'react';
 import { useVoice } from '../voice';
-import { R, S, label, replyChat, replyClose, replyDraft, replySend, replyToggle, replyOpen, incoming } from '../store';
+import { R, S, W, label, replyChat, replyClose, replyDraft, replySend, replyToggle, replyOpen, incoming } from '../store';
 import { ago } from '../code';
 
 // Right panel: an incoming work-chat message with a ready reply. Send = tap; the line below asks Claude to rework it.
@@ -26,9 +26,22 @@ export function ReplyPanel() {
       </button>
     );
   }
-  const more = incoming().filter(x => x.chat.id !== c.id).length;
+  const inc = incoming(), waiting = new Set(inc.map(x => x.chat.id));
+  const more = inc.filter(x => x.chat.id !== c.id).length;
+  // Telegram-like rail: every work chat of this session, waiting ones first, tap opens it
+  const chats = [...(W.data[S.mode]?.chats || [])].sort((a, b) => +waiting.has(b.id) - +waiting.has(a.id) || b.at - a.at);
   return (
     <aside id="reply">
+      <nav className="rprail">
+        {chats.map(x => (
+          <button key={x.id} className={'wcav' + (x.id === c.id ? ' on' : '')} title={x.name}
+            onClick={() => x.id !== c.id && replyOpen(S.mode, x.id)}>
+            {x.img ? <img src={x.img} alt="" /> : <span>{x.name.slice(0, 1).toUpperCase()}</span>}
+            {waiting.has(x.id) && x.id !== c.id && <i className="glow" />}
+          </button>
+        ))}
+      </nav>
+      <div className="rpmain">
       <div className="rph">
         <div className="wcav">{c.img ? <img src={c.img} alt="" /> : <span>{c.name.slice(0, 1).toUpperCase()}</span>}</div>
         <div className="rpt"><b>{c.name}</b><em>{label(R.chat.mode)} · {ago(c.at) === 'now' ? 'now' : ago(c.at) + ' ago'}{more ? ` · +${more}` : ''}</em></div>
@@ -50,6 +63,7 @@ export function ReplyPanel() {
           {voice === 'busy' ? '…' : <Icon n="mic" s={16} />}</button>
         <button className="rps" disabled={!R.token || R.busy || state === 'sending' || state === 'sent'} onClick={replySend} title="Send">
           {state === 'sent' ? <Icon n="check" s={18} /> : state === 'sending' ? '…' : state === 'failed' ? <Icon n="reload" s={16} /> : <Icon n="send" s={18} />}</button>
+      </div>
       </div>
     </aside>
   );

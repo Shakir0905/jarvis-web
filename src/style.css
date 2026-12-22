@@ -708,3 +708,11 @@ video.lvid { display: block; max-width: min(100%, 720px); max-height: 70vh; marg
 .mdview h2 { font-size: 18px; }
 .mdview h3, .mdview h4 { font-size: 16px; }
 .mdview ul, .mdview ol { margin: 0 0 10px; }
+#reply { flex-direction: row; width: 392px; padding-left: 8px; }
+#reply .rpmain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+#reply .rprail { flex: none; width: 40px; display: flex; flex-direction: column; align-items: center; gap: 8px; overflow-y: auto; scrollbar-width: none; padding-top: 2px; }
+#reply .rprail .wcav { position: relative; width: 34px; height: 34px; margin: 0; padding: 0; border: 0; cursor: pointer; overflow: visible; opacity: .62; transition: opacity .15s; }
+#reply .rprail .wcav img { border-radius: 50%; }
+#reply .rprail .wcav:hover { opacity: .9; }
+#reply .rprail .wcav.on { opacity: 1; box-shadow: 0 0 0 2px var(--ice); }
+#reply .rprail .glow { position: absolute; top: -1px; right: -1px; width: 8px; height: 8px; border-radius: 50%; background: var(--ice); box-shadow: 0 0 6px var(--ice); }
