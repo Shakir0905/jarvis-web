@@ -1032,7 +1032,7 @@ export function localUrl(path: string): Promise<string> {
   if (!u) {
     const pairing = S.pairing;
     u = (async () => {
-      if (localBusy >= 3) await new Promise<void>(r => localQ.push(r));
+      if (localBusy >= 8) await new Promise<void>(r => localQ.push(r));
       localBusy++;
       try {
         await relay?.directReady();
