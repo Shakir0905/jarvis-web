@@ -737,8 +737,3 @@ video.lvid { display: block; max-width: min(100%, 720px); max-height: 70vh; marg
 .local-content > pre { margin: 0; padding: 20px; font: 14px/1.6 "JetBrains Mono Variable", monospace; white-space: pre; overflow: visible; }
 .local-preview.lbox { width: 100vw; height: 100dvh; max-width: none; max-height: none; border-radius: 0; background: transparent; }
 .local-preview.lbox::backdrop { background: rgb(0 0 0 / 92%); }
-
-/* suggestion chip under the last reply, right side */
-.msg.sugrow { align-items: flex-end; margin-top: -2px; }
-.sugchip { max-width: 78%; padding: 6px 12px; border-radius: 999px; border: 0; background: color-mix(in srgb, var(--ice) 12%, transparent); color: var(--ice); font: 500 13px/1.35 inherit; text-align: left; cursor: pointer; }
-.sugchip:hover { background: color-mix(in srgb, var(--ice) 20%, transparent); }

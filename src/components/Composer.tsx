@@ -227,7 +227,7 @@ export function Composer() {
           </div>))}
         </div>
       )}
-      <textarea id="input" ref={ref} rows={1} placeholder={att ? 'Caption' : `Message ${label(S.mode)}`} spellCheck
+      <textarea id="input" ref={ref} rows={1} placeholder={att ? 'Caption' : sug ? `${sug}  ·  Tab` : `Message ${label(S.mode)}`} spellCheck
         onPaste={e => {
           const fs = [...e.clipboardData.items].filter(x => x.kind === 'file' && x.type.startsWith('image/')).map(x => x.getAsFile()).filter((f): f is File => !!f);
           if (fs.length) { e.preventDefault(); attach(fs); }

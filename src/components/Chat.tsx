@@ -42,8 +42,6 @@ export function Chat() {
   const restore = useRef(kept[mode]);
   const drafts = Object.entries(S.drafts).filter(([, d]) => d.mode === mode);
   const typing = Object.entries(S.waiting).some(([id, w]) => w.mode === mode && !S.drafts[id]);
-  const lastItem = chat(mode).at(-1);
-  const sug = !typing && !drafts.length && lastItem && !lastItem.mine ? S.suggestions[mode] : '';   // suggestion chip under the last reply, right side (as in the iPhone app)
 
   useLayoutEffect(() => {
     const el = box.current!;
@@ -86,7 +84,6 @@ export function Chat() {
           <div key={'d' + id} className="msg bot draft"><div className="bubble"><Draft text={d.text} /><span className="caret" /></div></div>
         ))}
         {typing && <div className="msg bot typing"><i className="glow" /></div>}
-        {sug && <div className="msg sugrow"><button className="sugchip" title="Send" onClick={() => sendText(sug, mode)}>{sug}</button></div>}
       </div>
     </div>
   );
