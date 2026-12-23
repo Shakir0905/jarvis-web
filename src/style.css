@@ -179,10 +179,10 @@ code.flash { background: rgba(94, 196, 255, .4); }
 table { border-collapse: collapse; font-size: 13px; }
 th, td { padding: 4px 12px 4px 0; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
 th { color: var(--dim); font-weight: 500; }
-.rcard { background: rgba(94, 196, 255, .06); border-radius: 10px; padding: 8px 10px; margin: 8px 0; }
+.rcard { width: min(100%, 820px); box-sizing: border-box; background: rgba(94, 196, 255, .06); border-radius: 10px; padding: 8px 10px; margin: 8px 0; }
 .rhead { display: flex; gap: 8px; font-size: 12px; color: var(--ice); margin-bottom: 4px; }
 .rdest { color: var(--dim); }
-.redit { width: 100%; background: rgba(0, 0, 0, .25); border: 1px solid transparent; border-radius: 8px; padding: 7px 9px; resize: vertical; outline: none; }
+.redit { width: 100%; box-sizing: border-box; overflow: hidden; background: rgba(0, 0, 0, .25); border: 1px solid transparent; border-radius: 8px; padding: 7px 9px; resize: vertical; outline: none; }
 .redit:focus { border-color: rgba(143, 216, 255, .3); }
 .rcard.sent .redit { opacity: .6; }
 .ract { display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
@@ -604,6 +604,7 @@ pre, .bubble pre { background: #15181b !important; border: 0 !important; }
 }
 .msg .bubble { font-size: 15.5px; line-height: 1.62; font-weight: 480; }
 .msg.bot .bubble { max-width: 70ch; }
+.msg.bot .bubble:has(.rcard) { max-width: none; }
 .msg .bubble p { margin: 0 0 .7em; } .msg .bubble p:last-child { margin-bottom: 0; }
 .msg .bubble li { margin: .2em 0; }
 .msg .bubble b, .msg .bubble strong { font-weight: 600; }

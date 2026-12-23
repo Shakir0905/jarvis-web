@@ -197,6 +197,7 @@ const HtmlBlock = memo(function HtmlBlock({ html }: { html: string }) {
   return <div ref={ref} className="blk" dangerouslySetInnerHTML={{ __html: html }} />;
 });
 
+const fit = (t: HTMLTextAreaElement) => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; };
 const LABEL: Record<string, string> = { ready: 'Send', sending: 'Sending', sent: 'Sent', failed: 'Failed' };
 function ReplyCard({ token, dest, text }: { token: string; dest: string; text: string }) {
   useStore();
@@ -204,11 +205,13 @@ function ReplyCard({ token, dest, text }: { token: string; dest: string; text: s
   const st = S.sendStates[token] || 'ready';
   const v = S.edits[token] ?? text;
   const ref = useRef<HTMLTextAreaElement>(null);
+  // the whole draft visible at once, no inner scroll
+  useEffect(() => { const t = ref.current!; fit(t); const o = new ResizeObserver(() => fit(t)); o.observe(t.parentElement!); return () => o.disconnect(); }, []);
   return (
     <div className={'rcard' + (st === 'sent' ? ' sent' : '')}>
       <div className="rhead"><span>Reply</span><span className="rdest">{dest}</span></div>
-      <textarea ref={ref} className="redit" rows={Math.min(10, v.split('\n').length + 1)} defaultValue={v} readOnly={st !== 'ready'}
-        onChange={e => { S.edits[token] = e.target.value; }} />
+      <textarea ref={ref} className="redit" rows={2} defaultValue={v} readOnly={st !== 'ready'}
+        onChange={e => { S.edits[token] = e.target.value; fit(e.target); }} />
       <div className="ract">
         <button className="mini" title="Copy" onClick={e => { const b = e.currentTarget; navigator.clipboard.writeText(ref.current?.value || '').then(() => flash(b)); }}><Icon n="copy" s={15} /></button>
         <button className="mini rsend" title={LABEL[st] || 'Send'} disabled={st !== 'ready'} onClick={() => { sendReplyDraft(token, text); emit(); }}>
