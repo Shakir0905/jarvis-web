@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
-import { S, emit, fixText, label, quoteLine, relay, sendPhoto, sendText, type PhotoAtt } from '../store';
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from 'react';
+import { S, chat, emit, fixText, label, quoteLine, relay, sendPhoto, sendText, type PhotoAtt } from '../store';
 import { useVoice, HF, handsFree } from '../voice';
 import { LS } from '../ls';
 import { inputRef } from '../focus';
@@ -52,8 +52,21 @@ function prepare(f: Blob): PhotoAtt {
 }
 const imagesOf = (dt: DataTransfer | null) => [...(dt?.files || [])].filter(f => f.type.startsWith('image/'));
 const MAX_PHOTOS = 8;
+// the owner's own messages in this tab, newest first: quote prefix dropped, a photo gives its caption, repeats collapsed
+function sentTexts(mode: string) {
+  const out: string[] = [];
+  for (let k = chat(mode).length - 1; k >= 0; k--) {
+    const x = chat(mode)[k];
+    if (!x.mine) continue;
+    const t = x.text.replace(/^> [^\n]*\n\n/, '').replace(/^Photos?(?: \(\d+\))?(?: · |$)/, '').trim();
+    if (t && t !== out[out.length - 1]) out.push(t);
+  }
+  return out;
+}
 
 // Enter sends, Shift+Enter breaks the line, Tab takes the suggested prompt; the draft is kept per tab.
+// ArrowUp in an empty field (or with the caret at its start) recalls the previous message sent in this tab, like Claude Code:
+// more Up goes back, Down forward and finally to the draft, Esc brings the draft back; an edited recall is sent as a new message.
 // Ctrl+V or drag-drop of images attaches them (up to 8 per tab), sent as one album with the text as caption;
 // Send never waits for the upload: the bubble shows the local image, the request follows once the photos are up.
 // Mic: tap to record, tap to stop; the bot's whisper text lands in the input for review, never sent by itself.
@@ -93,8 +106,39 @@ export function Composer() {
     return () => { window.removeEventListener('dragover', over); window.removeEventListener('drop', drop); };
   }, []);
   const grow = () => { const i = ref.current!; i.style.height = 'auto'; i.style.height = Math.min(i.scrollHeight, 240) + 'px'; };
+  // input history: k = index in list (-1 = the draft), shown = the recalled text as put in the field
+  const hist = useRef({ k: -1, list: [] as string[], draft: '', shown: '' });
+  const recall = (k: number) => {
+    const i = ref.current!, H = hist.current;
+    reset();
+    H.k = k;
+    i.value = H.shown = k < 0 ? H.draft : H.list[k];
+    i.setSelectionRange(i.value.length, i.value.length);
+    grow();
+    if (k < 0) save();   // a recalled text stays out of the saved draft until it is edited
+  };
+  const browse = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    const i = e.currentTarget, H = hist.current, v = i.value;
+    if (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return false;
+    const a = i.selectionStart, b = i.selectionEnd, untouched = H.k >= 0 && v === H.shown;
+    if (e.key === 'ArrowUp') {
+      if (untouched ? v.lastIndexOf('\n', a - 1) >= 0 : v && !(a === 0 && b === 0)) return false;
+      if (!untouched) { H.list = sentTexts(mode); H.draft = v; H.k = -1; }
+      if (H.k + 1 >= H.list.length) return untouched;   // the oldest one: stay put
+      recall(H.k + 1);
+      return true;
+    }
+    if (e.key === 'ArrowDown') {
+      if (!untouched || v.indexOf('\n', b) >= 0) return false;
+      recall(H.k - 1);
+      return true;
+    }
+    if (e.key === 'Escape' && H.k >= 0) { recall(-1); return true; }
+    return false;
+  };
   useLayoutEffect(() => {
     const i = inputRef.current = ref.current!;
+    hist.current = { k: -1, list: [], draft: '', shown: '' };
     i.value = LS.get('draft.' + mode, ''); grow();
     if (!matchMedia('(pointer: coarse)').matches) i.focus({ preventScroll: true });
     return () => { inputRef.current = null; reset(); };
@@ -204,7 +248,7 @@ export function Composer() {
     const m = mode, T = typo.current, a = photo.atts?.length ? photo.atts : null;
     if (!v.trim() && !a) return;
     i.value = ''; LS.del('draft.' + m); grow();
-    reset();
+    reset(); hist.current.k = -1;
     const context = { quote: S.quotes[m] };
     if (a) delete photo.atts;
     else delete S.quotes[m];
@@ -249,7 +293,8 @@ export function Composer() {
         }}
         onKeyDown={e => {
           if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
-          if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+          if (browse(e)) e.preventDefault();
+          else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
           else if (e.key === 'Tab' && !e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && !e.currentTarget.value && sug) {
             e.preventDefault(); e.currentTarget.value = sug; grow(); save();
           }
