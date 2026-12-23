@@ -1,14 +1,13 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { S, emit, fixText, label, quoteLine, sendPhoto, sendText } from '../store';
+import { S, emit, fixText, label, quoteLine, relay, sendPhoto, sendText, type PhotoAtt } from '../store';
 import { useVoice, HF, handsFree } from '../voice';
 import { LS } from '../ls';
 import { inputRef } from '../focus';
 import { fix } from '../layout';
 import { Icon } from './Icon';
 
-type Att = { jpg: Uint8Array; thumb: string };
 // TabScreen remounts on every tab switch. Keep unsent photos with the pairing.
-type PhotoDraft = { atts?: Att[]; pending?: Promise<unknown> };
+type PhotoDraft = { atts?: PhotoAtt[] };
 const photos = new WeakMap<object, Map<string, PhotoDraft>>();
 function photoDraft(pairing: object, mode: string) {
   let tabs = photos.get(pairing);
@@ -24,22 +23,39 @@ const canvasOf = (img: ImageBitmap, side: number) => {
   c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
   return c;
 };
-// like the iPhone app: longest side 2048, JPEG 0.8; a 220 px preview for the chat bubble
-async function toAtt(f: Blob): Promise<Att | null> {
+const MAX_SIDE = 2560, KEEP_PNG = 1.5e6;
+// longest side 2560, JPEG 0.85 (a small PNG screenshot goes as is); a 220 px data URL for the chat history
+async function encode(f: Blob, att: PhotoAtt) {
   let img: ImageBitmap | undefined;
   try {
     img = await createImageBitmap(f);
-    const canvas = canvasOf(img, 2048);
-    const blob = await new Promise<Blob | null>(r => canvas.toBlob(r, 'image/jpeg', 0.8));
-    const thumb = canvasOf(img, 220).toDataURL('image/jpeg', 0.7);
-    return blob ? { jpg: new Uint8Array(await blob.arrayBuffer()), thumb } : null;
+    att.thumb = canvasOf(img, 220).toDataURL('image/jpeg', 0.7);
+    if (f.type === 'image/png' && f.size <= KEEP_PNG && Math.max(img.width, img.height) <= MAX_SIDE)
+      return { bytes: new Uint8Array(await f.arrayBuffer()), ext: 'png' };
+    const canvas = canvasOf(img, MAX_SIDE);
+    const blob = await new Promise<Blob | null>(r => canvas.toBlob(r, 'image/jpeg', 0.85));
+    return blob ? { bytes: new Uint8Array(await blob.arrayBuffer()), ext: 'jpg' } : null;
   } catch { return null; } finally { img?.close(); }
+}
+// shown at once from the local blob; encoded and uploaded while the caption is typed (thin progress line on the thumbnail)
+function prepare(f: Blob): PhotoAtt {
+  const att: PhotoAtt = { src: URL.createObjectURL(f), ready: Promise.resolve(null) };
+  att.ready = encode(f, att).then(async e => {
+    if (!e) return null;
+    let shown = 0;
+    att.prog = 0; emit();
+    const url = relay ? await relay.upload(e.bytes, k => { att.prog = k; if (Date.now() - shown > 100) { shown = Date.now(); emit(); } }) : null;
+    delete att.prog; emit();
+    return { ...e, url };
+  });
+  return att;
 }
 const imagesOf = (dt: DataTransfer | null) => [...(dt?.files || [])].filter(f => f.type.startsWith('image/'));
 const MAX_PHOTOS = 8;
 
 // Enter sends, Shift+Enter breaks the line, Tab takes the suggested prompt; the draft is kept per tab.
-// Ctrl+V or drag-drop of images attaches them (up to 8 per tab), sent as one album with the text as caption.
+// Ctrl+V or drag-drop of images attaches them (up to 8 per tab), sent as one album with the text as caption;
+// Send never waits for the upload: the bubble shows the local image, the request follows once the photos are up.
 // Mic: tap to record, tap to stop; the bot's whisper text lands in the input for review, never sent by itself.
 // Russian typed on the English layout is fixed in the whole text (mixed too) after a 700 ms pause and again right before sending.
 // Then Cyrillic text goes to the bot for a typo fix (DeepSeek flash), applied only if the input is still the same; Send waits for it up to 1.5 s.
@@ -48,13 +64,11 @@ export function Composer() {
   const mode = S.mode, pairing = S.pairing!;
   const photo = photoDraft(pairing, mode);
   const attach = (fs: Blob[]) => {
-    if (!fs.length) return;
-    const p: Promise<unknown> = Promise.all(fs.map(toAtt)).then(rs => {
-      photo.atts = [...(photo.atts || []), ...rs.filter((r): r is Att => !!r)].slice(0, MAX_PHOTOS);
-      if (photo.pending === p) delete photo.pending;
-      emit();
-    });
-    photo.pending = p;
+    const add = fs.slice(0, MAX_PHOTOS - (photo.atts?.length || 0)).map(prepare);
+    if (!add.length) return;
+    photo.atts = [...(photo.atts || []), ...add];
+    for (const x of add) x.ready.then(r => { if (!r && photo.atts?.includes(x)) { photo.atts = photo.atts.filter(y => y !== x); URL.revokeObjectURL(x.src); emit(); } });   // not an image after all
+    emit();
   };
   const atts = photo.atts || [], att = atts.length > 0;
   const lay = useRef({ timer: 0, animation: 0, retry: 0, hold: false, anim: false });
@@ -186,13 +200,6 @@ export function Composer() {
   const rec = voice.state, mic = () => voice.toggle();
   const sendMessage = () => {
     const i = ref.current!;
-    if (photo.pending) {
-      const text = i.value;
-      photo.pending.then(() => {
-        if (!photo.pending && photo.atts?.length && ref.current?.value === text && mode === S.mode) sendMessage();
-      });
-      return;
-    }
     const hold = lay.current.hold, v = hold ? i.value : fix(i.value);   // an undone fix is sent as typed
     const m = mode, T = typo.current, a = photo.atts?.length ? photo.atts : null;
     if (!v.trim() && !a) return;
@@ -220,10 +227,11 @@ export function Composer() {
           <button title="Cancel reply" onClick={() => { delete S.quotes[S.mode]; emit(); }}><Icon n="x" s={14} /></button></div>
       )}
       {att && (
-        <div className="pattrow">{atts.map((x, k) => (
-          <div className="patt" key={x.thumb.length + ':' + k}>
-            <img src={x.thumb} alt="" />
-            <button title="Remove" onClick={() => { photo.atts = atts.filter(y => y !== x); emit(); ref.current?.focus({ preventScroll: true }); }}><Icon n="x" s={14} /></button>
+        <div className="pattrow">{atts.map(x => (
+          <div className="patt" key={x.src}>
+            <img src={x.src} alt="" />
+            {x.prog !== undefined && <i className="pprog" style={{ transform: `scaleX(${x.prog})` }} />}
+            <button title="Remove" onClick={() => { photo.atts = atts.filter(y => y !== x); URL.revokeObjectURL(x.src); emit(); ref.current?.focus({ preventScroll: true }); }}><Icon n="x" s={14} /></button>
           </div>))}
         </div>
       )}

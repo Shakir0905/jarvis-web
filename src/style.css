@@ -210,6 +210,7 @@ th { color: var(--dim); font-weight: 500; }
 .patt button { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 50%; font-size: 10px; line-height: 18px;
   padding: 0; text-align: center; background: rgba(10, 18, 28, .96); color: var(--dim); border: 1px solid var(--line); }
 .patt button:hover { color: var(--alarm); }
+.patt .pprog { position: absolute; left: 1px; right: 1px; bottom: 1px; height: 2px; border-radius: 0 0 8px 8px; background: var(--ice); opacity: .8; transform-origin: left; transition: transform .15s linear; pointer-events: none; }
 .mphoto { display: block; max-width: 220px; max-height: 220px; border-radius: 10px; margin: 2px 0 6px; cursor: pointer; user-select: none; -webkit-touch-callout: none; }
 .mphoto { transition: opacity .2s; }
 .mphoto.copied { opacity: .5; }

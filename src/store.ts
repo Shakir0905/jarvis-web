@@ -151,7 +151,7 @@ function onEvent(e: Ev) {
         saveChat(m);
       }
       break;
-    case 'resend': if (S.waiting[re]) resend(re); break;
+    case 'resend': if (S.waiting[re]) resend(re, true); break;
     case 'reply_draft': {
       if (!e.mode || !e.text || finished.has(re)) return;
       const d = S.drafts[re];
@@ -270,7 +270,7 @@ function clearWaiting(id: string, status = 'sent') {
   if (finished.size > 500) finished.delete(finished.values().next().value!);
   const w = S.waiting[id];
   if (!w) return;
-  delete S.waiting[id]; delete photoBytes[id]; saveWaiting();
+  delete S.waiting[id]; delete photoBytes[id]; delete photoSizes[id]; delete photoExts[id]; delete photoUrls[id]; saveWaiting();
   const it = chat(w.mode).find(i => i.id === id);
   if (it) { it.status = status; saveChat(w.mode); }
 }
@@ -375,31 +375,57 @@ export async function sendText(text: string, m = S.mode, composer?: ComposerSend
 const PHOTO_RE = /^([\s\S]*?)\n?((?:\[The user attached a photo: [^\]\n]+\]\n)+)\[Open (?:it|them) with the Read tool to see (?:it|them)\.\]$/;
 const photoText = (caption: string, n = 1) => (n > 1 ? `Photos (${n})` : 'Photo') + (caption ? ' · ' + caption : '');
 const photoLabel = (t: string) => { const m = PHOTO_RE.exec(t); return m ? photoText(m[1].trim(), m[2].split('\n').length - 1) : t; };
-const photoBytes: Record<string, Uint8Array> = {};   // request id -> JPEG(s), for resends (memory only)
+const photoBytes: Record<string, Uint8Array> = {};   // request id -> photo(s), for resends (memory only)
 const photoSizes: Record<string, number[]> = {};     // request id -> album part sizes (several photos in one blob)
-const photoParams = (id: string) => photoSizes[id]?.length > 1 ? { sizes: photoSizes[id] } : {};
-export async function sendPhoto(atts: { jpg: Uint8Array; thumb: string }[], caption: string, m = S.mode, composer?: ComposerSend) {
+const photoExts: Record<string, string[]> = {};      // request id -> per-photo extension (jpg, or png kept as is)
+const photoUrls: Record<string, string[]> = {};      // request id -> photos already uploaded while the caption was typed
+const photoPrep = new Set<string>();                 // shown in the chat, still encoding/uploading
+const photoParams = (id: string) => {
+  const x = photoExts[id] || ['jpg'], same = x.every(e => e === x[0]);
+  return { ext: same ? x[0] : 'jpg', ...(same ? {} : { exts: x }), ...(photoSizes[id]?.length > 1 ? { sizes: photoSizes[id] } : {}) };
+};
+// A pasted photo: shown at once from the local blob, encoded and uploaded in the background.
+export type PhotoReady = { bytes: Uint8Array; ext: string; url: string | null };
+export type PhotoAtt = { src: string; thumb?: string; prog?: number; ready: Promise<PhotoReady | null> };
+const sendPhotoReq = (id: string, w: Waiting) => {
+  const urls = photoUrls[id];
+  return relay!.send('photo', { text: w.text, mode: w.mode, replyDrafts: true, replyFallback: true, ...photoParams(id), ...(urls ? { urls } : {}) },
+    urls ? { durable: true, id } : { attachment: photoBytes[id], durable: true, id });
+};
+// The bubble shows the local image right away; the request goes as soon as every photo is ready (uploaded, or bytes as a fallback).
+export async function sendPhoto(atts: PhotoAtt[], caption: string, m = S.mode, composer?: ComposerSend) {
   if (!S.pairing || !atts.length) return;
   caption = caption.trim();
   const id = crypto.randomUUID().toUpperCase();
-  const jpg = new Uint8Array(atts.reduce((n, a) => n + a.jpg.length, 0));
-  atts.reduce((o, a) => (jpg.set(a.jpg, o), o + a.jpg.length), 0);
-  photoBytes[id] = jpg; photoSizes[id] = atts.map(a => a.jpg.length);
-  chat(m).push({ id, mine: true, text: photoText(caption, atts.length), status: 'sending', photo: atts[0].thumb });
-  S.waiting[id] = { mode: m, at: Date.now(), acked: false, tries: relay ? 1 : 0, text: caption, photo: 'jpg' };
+  chat(m).push({ id, mine: true, text: photoText(caption, atts.length), status: 'sending', photo: atts[0].thumb || atts[0].src });
+  const w: Waiting = S.waiting[id] = { mode: m, at: Date.now(), acked: false, tries: relay ? 1 : 0, text: caption, photo: 'jpg' };
+  photoPrep.add(id);
   saveChat(m); saveWaiting();
   showSent(m, composer);
   emit();
-  await relay?.send('photo', { ext: 'jpg', text: caption, mode: m, replyDrafts: true, replyFallback: true, ...photoParams(id) }, { attachment: jpg, durable: true, id });
+  const ps = (await Promise.all(atts.map(a => a.ready))).filter((p): p is PhotoReady => !!p);
+  photoPrep.delete(id);
+  const it = chat(m).find(i => i.id === id);
+  if (it && atts[0].thumb && it.photo !== atts[0].thumb) { it.photo = atts[0].thumb; saveChat(m); emit(); }   // history keeps the small data URL
+  for (const a of atts) if (a.thumb) URL.revokeObjectURL(a.src);
+  if (!ps.length) { if (S.waiting[id]) { clearWaiting(id, 'failed'); emit(); } return; }
+  const bytes = new Uint8Array(ps.reduce((n, p) => n + p.bytes.length, 0));
+  ps.reduce((o, p) => (bytes.set(p.bytes, o), o + p.bytes.length), 0);
+  photoBytes[id] = bytes; photoSizes[id] = ps.map(p => p.bytes.length); photoExts[id] = ps.map(p => p.ext);
+  if (ps.every(p => p.url)) photoUrls[id] = ps.map(p => p.url!);
+  if (S.waiting[id] !== w || !relay) return;   // stopped meanwhile, or offline: the resend loop takes it
+  w.last = Date.now();
+  await sendPhotoReq(id, w);
 }
-export async function resend(id: string) {
+// full: the bot could not fetch the uploaded photos, send the bytes themselves
+export async function resend(id: string, full = false) {
   const w = S.waiting[id];
-  if (!w || !relay) return;
+  if (!w || !relay || photoPrep.has(id)) return;
   w.tries = (w.tries ?? 1) + 1; w.last = Date.now(); saveWaiting();
-  const jpg = w.photo ? photoBytes[id] : null;
-  if (w.photo && !jpg) { clearWaiting(id, 'failed'); emit(); return; }   // bytes lost on reload
-  jpg
-    ? await relay.send('photo', { ext: 'jpg', text: w.text, mode: w.mode, replyDrafts: true, replyFallback: true, ...photoParams(id) }, { attachment: jpg, durable: true, id })
+  if (w.photo && !photoBytes[id]) { clearWaiting(id, 'failed'); emit(); return; }   // bytes lost on reload
+  if (full) delete photoUrls[id];
+  w.photo
+    ? await sendPhotoReq(id, w)
     : await relay.send('msg', { text: w.text, mode: w.mode, replyDrafts: true, replyFallback: true }, { durable: true, id });
   const it = chat(w.mode).find(i => i.id === id);
   if (it && S.waiting[id] === w && !w.acked) { it.status = 'sending'; saveChat(w.mode); emit(); }

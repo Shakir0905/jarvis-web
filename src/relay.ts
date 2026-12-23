@@ -135,6 +135,32 @@ export class Relay {
     } catch { return false; }
   }
 
+  // A photo goes up while its caption is typed (own topic, the bot never sees the event); returns the
+  // attachment URL the `photo` request then names. XHR for upload progress.
+  async upload(data: Uint8Array, onProgress?: (k: number) => void) {
+    const att = await this.box.encrypt(data);
+    for (const base of [this.base, this.fallbackBase]) {
+      if (this.ctrl.signal.aborted) return null;
+      const url = await new Promise<string | null>(done => {
+        const x = new XMLHttpRequest();
+        x.open('PUT', base + '-att');
+        x.setRequestHeader('Filename', 'v.bin');
+        x.responseType = 'json';
+        x.timeout = 120e3;
+        if (onProgress) x.upload.onprogress = e => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+        x.onload = () => {
+          const u = x.status === 200 ? x.response?.attachment?.url : null;
+          done(typeof u === 'string' && u.startsWith('https://') ? u : null);
+        };
+        x.onerror = x.ontimeout = x.onabort = () => done(null);
+        this.ctrl.signal.addEventListener('abort', () => x.abort(), { once: true });
+        x.send(new Blob([att as BlobPart]));
+      });
+      if (url) return url;
+    }
+    return null;
+  }
+
   // Returns the request id once ntfy accepted it (or null).
   async send(type: string, fields: Ev = {}, { attachment = null as Uint8Array | null, durable = false, id = crypto.randomUUID().toUpperCase() } = {}) {
     const obj: Ev = { ...fields, v: 1, id, type, ts: Math.floor(Date.now() / 1000) };
