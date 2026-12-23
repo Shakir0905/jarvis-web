@@ -728,6 +728,10 @@ video.lvid { display: block; max-width: min(100%, 720px); max-height: 70vh; marg
 .local-toolbar span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .local-toolbar button { color: var(--ice); background: none; border: 0; padding: 5px; cursor: pointer; }
 .local-content { flex: 1; overflow: auto; overscroll-behavior: contain; }
+.local-content .mdview:has(.tablewrap) { max-width: none; padding-inline: 16px; }
+.local-content :is(th, td) { border: 0; padding: 5px 10px; font-variant-numeric: tabular-nums; }
+.local-content th { background: #23272c; color: var(--text); }
+.local-content tbody tr:nth-child(even) { background: rgb(255 255 255 / 3%); }
 .local-content:has(> iframe) { overflow: hidden; }
 .local-content > iframe { display: block; width: 100%; height: 100%; border: 0; }
 .local-content > pre { margin: 0; padding: 20px; font: 14px/1.6 "JetBrains Mono Variable", monospace; white-space: pre; overflow: visible; }
