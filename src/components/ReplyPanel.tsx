@@ -1,3 +1,4 @@
+import { MessageBody } from './ChatsPanel';
 import { Icon } from './Icon';
 import { useEffect, useRef, useState } from 'react';
 import { useVoice } from '../voice';
@@ -9,6 +10,12 @@ export function ReplyPanel() {
   const c = replyChat();
   const [ask, setAsk] = useState('');
   const [, bump] = useState(0);
+  const messages = useRef<HTMLDivElement>(null);
+  const latest = c?.msgs.at(-1)?.id;
+  useEffect(() => {
+    const list = messages.current;
+    if (list) list.scrollTop = list.scrollHeight;
+  }, [c?.id, latest, R.min]);
   const field = useRef<HTMLInputElement>(null);
   const state = R.token ? S.sendStates[R.token] : '';
   useEffect(() => { if (state === 'sent') { const t = setTimeout(() => replyClose(), 900); return () => clearTimeout(t); } }, [state]);
@@ -47,10 +54,13 @@ export function ReplyPanel() {
         <div className="rpt"><b>{c.name}</b><em>{label(R.chat.mode)} · {ago(c.at) === 'now' ? 'now' : ago(c.at) + ' ago'}{more ? ` · +${more}` : ''}</em></div>
         <button className="mini flip" title="Collapse" onClick={() => replyToggle(true)}><Icon n="left" s={16} /></button>
       </div>
-      <div className="rpmsgs">
+      <div className="rpmsgs" ref={messages} onLoad={e => {
+        const list = e.currentTarget;
+        if (list.scrollHeight - list.scrollTop - list.clientHeight <= 170) list.scrollTop = list.scrollHeight;
+      }}>
         {c.msgs.slice(-5).map(m => (
           <div key={m.id} className={'rpm' + (m.who === 'me' ? ' me' : '')}>
-            {c.group && m.who !== 'me' && <span className="wcw">{m.who}</span>}{m.text}
+            {c.group && m.who !== 'me' && <span className="wcw">{m.who}</span>}<MessageBody message={m} />
           </div>
         ))}
       </div>

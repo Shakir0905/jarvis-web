@@ -1,7 +1,21 @@
 import { Icon } from './Icon';
-import { useState } from 'react';
-import { S, W, label, chatsPoll, replyOpen, type WorkChat } from '../store';
+import { useEffect, useRef, useState } from 'react';
+import { S, W, label, chatsPoll, replyOpen, hydrateLocal, type WorkMsg, type WorkChat } from '../store';
 import { ago } from '../code';
+
+export function MessageBody({ message }: { message: WorkMsg }) {
+  const { photo, text } = message;
+  const root = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (photo && root.current) return hydrateLocal(root.current);
+  }, [photo]);
+  return <>
+    {photo && <span ref={root} key={photo}>
+      <img className="limg" data-p={photo} alt="Photo" style={{ maxHeight: 160, maxWidth: '100%', borderRadius: 6 }} />
+    </span>}
+    {text === '<photo>' ? (photo ? null : 'Photo') : text}
+  </>;
+}
 
 // Team view of a project tab: latest messages of its work chats (the project's Telegram folder), newest first.
 const link = (c: WorkChat) => {
@@ -26,7 +40,11 @@ export function ProjectChats() {
         {d?.chats.map(c => {
           const all = !!open[c.id], msgs = all ? c.msgs : c.msgs.slice(-3), href = link(c);
           return (
-            <div key={c.id} className={'titem wc' + (c.unread ? ' unread' : '')} onClick={() => { setOpen({ ...open, [c.id]: true }); replyOpen(S.mode, c.id); }}>
+            <div key={c.id} className={'titem wc' + (c.unread ? ' unread' : '')} onClick={e => {
+              if ((e.target as Element).closest('img.limg')) return;
+              replyOpen(S.mode, c.id);
+              setOpen({ ...open, [c.id]: true });
+            }}>
               <div className="wcav">{c.img ? <img src={c.img} alt="" /> : <span>{c.name.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 1).toUpperCase()}</span>}</div>
               <div className="wcb">
               <div className="trowh">
@@ -35,7 +53,7 @@ export function ProjectChats() {
               </div>
               {msgs.map(m => (
                 <div key={m.id} className={'wcm' + (m.who === 'me' ? ' me' : '')}>
-                  {c.group || m.who === 'me' ? <span className="wcw">{m.who === 'me' ? 'Me' : m.who}</span> : null}{m.text}
+                  {c.group || m.who === 'me' ? <span className="wcw">{m.who === 'me' ? 'Me' : m.who}</span> : null}<MessageBody message={m} />
                 </div>
               ))}
               </div>
