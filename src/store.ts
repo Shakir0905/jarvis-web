@@ -1140,7 +1140,7 @@ async function previewLocal(el: HTMLElement) {
     } else {
       const text = await (await fetch(url)).text();
       if (!dialog.open) return;
-      if (/\.(md|markdown|mdx)$/i.test(path)) {
+      if (/\.(md|markdown|mdx|xlsx|xlsm|csv|tsv)$/i.test(path)) {
         const article = document.createElement('article');
         article.className = 'bubble mdview';
         article.innerHTML = md(text, true).map(block => 'html' in block ? block.html : '').join('');
