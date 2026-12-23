@@ -2,6 +2,7 @@
 // re-renders the React tree (useStore). Mirrors the iPhone app's message flow.
 import { useSyncExternalStore } from 'react';
 import { Box, enc, hex, parsePairing, type Pairing } from './crypto';
+import { md } from './md';
 import { LS } from './ls';
 import { Relay, viaTunnel, type Ev } from './relay';
 import { LOCAL_TABS, TABS, TAB_GROUPS, tabDef } from './tabs';
@@ -1093,28 +1094,75 @@ export function hydrateLocal(root: ParentNode) {
   });
   return () => cleanups.forEach(cleanup => cleanup());
 }
+async function previewLocal(el: HTMLElement) {
+  const path = el.dataset.p!;
+  const name = path.split('/').pop() || path;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'local-preview';
+  dialog.setAttribute('aria-label', name);
+  const body = document.createElement('div');
+  body.className = 'local-content';
+  body.textContent = 'Loading…';
+  const header = document.createElement('div');
+  header.className = 'local-toolbar';
+  const title = document.createElement('span');
+  title.textContent = name;
+  title.title = path;
+  const close = document.createElement('button');
+  close.textContent = 'Close';
+  close.onclick = () => dialog.close();
+  header.append(title, close);
+  dialog.append(header, body);
+  let cleanup: (() => void) | undefined;
+  dialog.onclose = () => { cleanup?.(); dialog.remove(); };
+  dialog.onclick = e => {
+    if (e.target === dialog) dialog.close();
+    const copy = (e.target as HTMLElement).closest<HTMLElement>('[data-copy]');
+    if (copy) void navigator.clipboard.writeText(copy.dataset.copy || '');
+  };
+  document.body.append(dialog);
+  dialog.showModal();
+  try {
+    const url = (el instanceof HTMLImageElement && el.src) || await localUrl(path);
+    if (!dialog.open) return;
+    if (el instanceof HTMLImageElement) {
+      const image = new Image();
+      image.src = url;
+      image.alt = name;
+      dialog.classList.add('lbox');
+      dialog.replaceChildren(image);
+      image.onclick = () => dialog.close();
+    } else if (/\.pdf$/i.test(path)) {
+      const frame = document.createElement('iframe');
+      frame.title = name;
+      frame.src = url;
+      body.replaceChildren(frame);
+    } else {
+      const text = await (await fetch(url)).text();
+      if (!dialog.open) return;
+      if (/\.(md|markdown|mdx)$/i.test(path)) {
+        const article = document.createElement('article');
+        article.className = 'bubble mdview';
+        article.innerHTML = md(text, true).map(block => 'html' in block ? block.html : '').join('');
+        body.replaceChildren(article);
+        cleanup = hydrateLocal(article);
+      } else {
+        const pre = document.createElement('pre');
+        pre.textContent = text;
+        body.replaceChildren(pre);
+      }
+    }
+  } catch {
+    body.textContent = 'Preview unavailable';
+  }
+}
 document.addEventListener('click', e => {
   const fs = (e.target as HTMLElement).closest?.('.lfs');
   if (fs) { e.preventDefault(); fs.parentElement?.querySelector('iframe')?.requestFullscreen?.(); return; }
   const el = (e.target as HTMLElement).closest?.('img.limg, a.lfile') as HTMLElement | null;
   if (!el?.dataset.p) return;
   e.preventDefault();
-  // images open full screen inside the app; click or Esc closes
-  if (el.tagName === 'IMG' && (el as HTMLImageElement).src) {
-    const box = document.createElement('div');
-    box.className = 'lbox';
-    const im = document.createElement('img');
-    im.src = (el as HTMLImageElement).src;
-    box.append(im);
-    const close = () => { box.remove(); document.removeEventListener('keydown', esc); };
-    const esc = (k: KeyboardEvent) => { if (k.key === 'Escape') close(); };
-    box.onclick = close;
-    document.addEventListener('keydown', esc);
-    document.body.append(box);
-    return;
-  }
-  const w = window.open('', '_blank');
-  localUrl(el.dataset.p).then(u => { if (w) w.location.href = u; else window.open(u, '_blank'); }, () => w?.close());
+  void previewLocal(el);
 });
 // Selecting text with the mouse copies it (like the Linux primary selection); inputs are left alone.
 document.addEventListener('mouseup', e => {

@@ -12,7 +12,7 @@ const GLYPH: Record<string, [string, string]> = {
 };
 export const glyphs = (h: string) => h.replace(/[✓✔✗✕✘▷▶↻＋]\uFE0F?/g, c => { const [k, d] = GLYPH[c[0]]; return `<svg class="gi gi-${k}" viewBox="0 0 24 24" aria-label="${c[0]}"><path d="${d}"/></svg>`; });
 
-// local files the bot links to: images load inline over the relay (wf_local), PDFs open on click
+// local files the bot links to: images load inline over the relay (wf_local), other files open in the preview
 const IMG = /\.(png|jpe?g|gif|webp)$/i;
 function localRef(label: string, p: string) {
   let path = p; try { path = decodeURIComponent(p); } catch { /* keep */ }
@@ -22,22 +22,21 @@ function localRef(label: string, p: string) {
   // HTML (3D models, pages): live inside the chat in a sandboxed frame (opaque origin: no access to the app)
   if (/\.html?$/i.test(path)) return `<span class="lhtml" data-p="${d}"><button class="lfs" title="Fullscreen">Fullscreen</button><iframe sandbox="allow-scripts allow-pointer-lock" allow="fullscreen" title="${label}"></iframe></span>`;
   if (/\.(mp4|m4v|mov|webm)$/i.test(path)) return `<video class="lvid" data-p="${d}" controls playsinline preload="metadata" title="${label}"></video>`;
-  if (/\.pdf$/i.test(path)) return `<a class="lfile" data-p="${d}" href="#">${label}</a>`;
-  return label;
+  return `<a class="lfile" data-p="${d}" href="#">${label}</a>`;
 }
 
 // Match links in the source only. Running autolink or glyph substitution on
 // rendered HTML can nest anchors or insert SVG markup into title attributes.
 function links(text: string): string {
   if (!text.includes('/') && !text.includes('**')) return glyphs(esc(text));
-  const pattern = /\*\*([^*]+)\*\*|!?\[((?:\\.|[^\]\\\n])+)\]\(((?:https?:\/\/|~?\/)[^)\s]+)\)|(^|[\s(])((?:~|\/home)\/[^\s<>"']+\.(?:png|jpe?g|gif|webp|mp4|m4v|mov|webm))(?!\w)|(https?:\/\/[^\s<>"']*[^\s<>.,;:!?)\]'"&])/gi;
+  const pattern = /\*\*([^*]+)\*\*|!?\[((?:\\.|[^\]\\\n])+)\]\(((?:https?:\/\/|~?\/)[^)\s]+)\)|(^|[\s("'«])((?:~|\/home)\/[^\s<>"'«»`]+[^\s<>"'«»`.,;:!?)}\]\/])|(https?:\/\/[^\s<>"']*[^\s<>.,;:!?)\]'"&])/gi;
   let html = '', start = 0;
   for (const match of text.matchAll(pattern)) {
     const [raw, bold, label, href, prefix, file, url] = match;
     html += glyphs(esc(text.slice(start, match.index)));
     start = match.index! + raw.length;
     if (bold) { html += `<b>${links(bold)}</b>`; continue; }
-    if (prefix) html += prefix;
+    if (prefix) html += esc(prefix);
     const path = href || file || url;
     const name = label ? label.replace(/\\(.)/g, '$1') : file ? file.split('/').pop()! : url;
     html += /^https?:\/\//i.test(path)
@@ -50,7 +49,9 @@ function links(text: string): string {
 export function inline(s: string) {
   return s.split(/(`[^`\n]+`)/).map((p, i) => {
     if (i % 2) {
-      const c = esc(p.slice(1, -1));
+      const raw = p.slice(1, -1);
+      if (/^(?:~|\/home)\/[^\n]+[^/\s]$/.test(raw)) return localRef(raw, raw);
+      const c = esc(raw);
       return `<code class="copy" data-copy="${c}" title="Copy">${c}</code>`;
     }
     return links(p);
@@ -116,7 +117,7 @@ export function md(text: string, doc = false): Block[] {
       }
       const code = body.join('\n');
       const rid = info.trim().match(/^reply-id ([a-f0-9]{32}) (.+)$/);
-      if (rid) { closeLists(); if (html) out.push({ html }); html = ''; out.push({ reply: { token: rid[1], dest: rid[2], text: code } }); }
+      if (rid && !doc) { closeLists(); if (html) out.push({ html }); html = ''; out.push({ reply: { token: rid[1], dest: rid[2], text: code } }); }
       else html += `<div class="code"><button class="mini copybtn" title="Copy" data-copy="${esc(code)}">${COPY_SVG}</button><pre>${esc(code)}</pre></div>`;
       continue;
     }

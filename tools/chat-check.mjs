@@ -92,6 +92,12 @@ try {
   assert.ok(render('- outer\n  - inner').includes('outer<div class="li">inner'));
   const media = render('[html](/home/test.html) [pdf](/home/test.pdf) [image](/home/test.png) [video](/home/test.mp4)');
   for (const cls of ['lhtml', 'lfile', 'limg', 'lvid']) assert.ok(media.includes('class="' + cls + '"'));
+  const files = render("лежит здесь:\n[DEFENSE.md](/home/test/DEFENSE.md)");
+  assert.ok(files.includes('class="lfile" data-p="/home/test/DEFENSE.md" href="#">DEFENSE.md</a>'));
+  assert.ok(render("(/home/test/main.ts),").includes('data-p="/home/test/main.ts"'));
+  assert.ok(render("`/home/test/a b.txt`").includes('data-p="/home/test/a b.txt"'));
+  assert.ok(!render("DEFENSE.md").includes("lfile"));
+  assert.ok(!render("~~~\n/home/test/main.ts\n~~~").includes("lfile"));
 
   // Missed delivery pushes during a short suspension and while another tab stays open.
   const realNow = Date.now;

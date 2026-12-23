@@ -14,6 +14,7 @@ import { TabScreen } from './Screens';
 // Views of the current tab: Alt+<first letter> (Alt+C chat, Alt+F files, Alt+T tasks, Alt+B balance, Alt+P pipeline),
 // Alt+[ / Alt+] step through them. Esc closes. Codes, not keys: works on the Russian layout too.
 function onKey(e: KeyboardEvent) {
+  if (document.querySelector('dialog.local-preview[open]')) return;
   if (!S.pairing || e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.metaKey) return;
   const digit = /^Digit([1-9])$/.exec(e.code);
   const letter = /^Key([A-Z])$/.exec(e.code)?.[1];
