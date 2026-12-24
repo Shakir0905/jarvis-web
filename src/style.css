@@ -470,8 +470,8 @@ header { position: absolute; top: 0; left: 18px; right: 18px; height: 30px; z-in
 header > *, .hright > * { pointer-events: auto; }
 #title { pointer-events: auto; }
 .hright > button.icon { display: none; }
-/* text runs to the top edge and only fades out behind the tab names and Effort */
-#chat { padding-top: 8px; -webkit-mask: linear-gradient(transparent 28px, #000 40px), linear-gradient(to right, #000 calc(var(--tc, 50%) - var(--tw) - 16px), transparent calc(var(--tc, 50%) - var(--tw)), transparent calc(var(--tc, 50%) + var(--tw)), #000 calc(var(--tc, 50%) + var(--tw) + 16px), #000 calc(100% - var(--hw) - 34px), transparent calc(100% - var(--hw) - 18px)) top / 100% 40px no-repeat; mask: linear-gradient(transparent 28px, #000 40px), linear-gradient(to right, #000 calc(var(--tc, 50%) - var(--tw) - 16px), transparent calc(var(--tc, 50%) - var(--tw)), transparent calc(var(--tc, 50%) + var(--tw)), #000 calc(var(--tc, 50%) + var(--tw) + 16px), #000 calc(100% - var(--hw) - 34px), transparent calc(100% - var(--hw) - 18px)) top / 100% 40px no-repeat; }
+/* the header row floats over the chat: text starts below it and fades out across the full width before reaching it, never shows through the names */
+#chat { padding-top: 44px; -webkit-mask: linear-gradient(transparent 30px, #000 52px); mask: linear-gradient(transparent 30px, #000 52px); }
 /* Team view: work chats of a project */
 .titem.wc { cursor: pointer; }
 .titem.wc.unread { box-shadow: inset 2px 0 0 var(--acc); }
@@ -652,7 +652,7 @@ video.lvid { display: block; max-width: min(100%, 720px); max-height: 70vh; marg
 .lhtml iframe { display: block; width: 100%; height: 60vh; min-height: 320px; border: 0; border-radius: 10px; background: #111; }
 .lhtml .lfs { position: absolute; top: 8px; right: 8px; z-index: 1; border: 0; border-radius: 8px; padding: 4px 8px; background: rgba(0,0,0,.55); color: #fff; cursor: pointer; font-size: 16px; }
 
-.pins { position: sticky; top: 32px; z-index: 3; display: flex; justify-content: center; align-items: flex-start; gap: 8px; height: 46px; margin: 32px 8px 0; pointer-events: none; animation: pinin .22s ease-in-out; }
+.pins { position: sticky; top: 50px; z-index: 3; display: flex; justify-content: center; align-items: flex-start; gap: 8px; height: 46px; margin: 6px 8px 0; pointer-events: none; animation: pinin .22s ease-in-out; }
 .pins.leaving { animation: pinout .22s ease-in-out forwards; }
 .pins button { pointer-events: auto; padding: 8px 14px; border: 1px solid var(--line); border-radius: 20px; background: rgba(15, 27, 40, .9); backdrop-filter: blur(16px); box-shadow: 0 4px 14px #0004; font-size: 13px; font-weight: 600; }
 .pins button:disabled { pointer-events: none; color: inherit; }

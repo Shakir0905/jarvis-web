@@ -1,7 +1,6 @@
 import { S, T, cap, emit, label, refresh, setEffort, setView, switchTo, tabGroups, viewOf, working } from '../store';
 import { tabDef } from '../tabs';
 import { Icon } from './Icon';
-import { useLayoutEffect } from 'react';
 
 // short names in the tab strip (owner's request)
 const SHORT: Record<string, string> = { yasner: 'YS', jobs: 'JB' };
@@ -12,23 +11,6 @@ export function Header() {
   const def = tabDef(S.mode);
   const lvl = S.claudeEfforts[S.mode] || S.efforts.claude || 'auto';
 
-  // chat text fades out only right behind the names and Effort: hand their widths to the mask in style.css
-  useLayoutEffect(() => {
-    const chat = document.getElementById('chat'), title = document.getElementById('title');
-    const controls = document.querySelector<HTMLElement>('.hright');
-    if (!chat || !title || !controls) return;
-    const measure = () => {
-      const a = title.getBoundingClientRect(), left = chat.getBoundingClientRect().left;
-      const width = controls.offsetWidth;
-      chat.style.setProperty('--tw', (a.width / 2 + 14) + 'px');
-      chat.style.setProperty('--tc', (a.left + a.width / 2 - left) + 'px');
-      chat.style.setProperty('--hw', (width + 14) + 'px');
-    };
-    const observer = new ResizeObserver(measure);
-    for (const el of [chat, title, controls, document.querySelector('.vseg')]) if (el) observer.observe(el);
-    measure();
-    return () => observer.disconnect();
-  }, [S.mode, viewOf()]);
   return (
     <header>
       <div id="title">{(tabGroups().find(g => g.includes(S.mode)) || [S.mode]).map((m, i) => m === S.mode
