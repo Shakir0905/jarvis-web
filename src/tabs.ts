@@ -35,7 +35,7 @@ export const LOCAL_TABS = ['docs'];
 
 // Sidebar: icons instead of names, grouped by type (assistant, work, life, system); Alt+N and Ctrl+Tab follow this order
 export const TAB_GROUPS: string[][] = [
-  ['rvs', 'yasner', 'shelf', 'jobs'], ['chat', 'finance', 'flat', 'korzina'], ['bot', 'ubuntu'], ['music'], ['docs'],
+  ['rvs', 'yasner', 'shelf', 'jobs'], ['chat', 'finance', 'flat', 'korzina'], ['bot'], ['music'], ['docs'],
 ];
 // 24x24 stroke icons (SVG path data)
 export const TAB_ICONS: Record<string, string> = {
