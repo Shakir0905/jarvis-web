@@ -56,6 +56,10 @@ export class Relay {
       if (!this.ctrl.signal.aborted) this.reconnectTimer = window.setTimeout(() => this.direct(next), next * 1000);
     };
   }
+  // bloody's own upload endpoint next to the direct socket (wss://…/chat -> https://…/up), '' when unknown
+  directUp() {
+    return this.wsUrl ? viaTunnel(this.wsUrl.replace(/^wss:/, 'https:').replace(/\/chat$/, '/up')) : '';
+  }
   async deliver(body: string, fallback: boolean) {
     if (this.seen.has(body)) return;
 
@@ -121,6 +125,15 @@ export class Relay {
     if (!att && base === this.base && this.ws?.readyState === WebSocket.OPEN) {
       try { this.ws.send(body); return true; } catch {}
     }
+    // an attachment goes straight to bloody first: ntfy attachments run into its quotas and photos never arrived
+    const up = att && base === this.base ? this.directUp() : '';
+    if (up) {
+      try {
+        const r = await fetch(up, { method: 'PUT', headers: { 'X-Message': body, Filename: 'v.bin' }, body: att as BodyInit, signal: this.ctrl.signal, cache: 'no-store' });
+        if (r.ok && (await r.json()).message === body) return true;
+      } catch {}
+      if (this.ctrl.signal.aborted) return false;
+    }
     // plain text body = simple CORS request (no preflight, half the ntfy rate budget); attachments need headers
     const init: RequestInit = att ? { method: 'PUT', headers: { 'X-Message': body, Filename: 'v.bin' }, body: att as BodyInit }
       : { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body };
@@ -135,15 +148,16 @@ export class Relay {
     } catch { return false; }
   }
 
-  // A photo goes up while its caption is typed (own topic, the bot never sees the event); returns the
+  // A photo goes up while its caption is typed (bloody's /up, else an ntfy topic the bot never reads); returns the
   // attachment URL the `photo` request then names. XHR for upload progress.
   async upload(data: Uint8Array, onProgress?: (k: number) => void) {
     const att = await this.box.encrypt(data);
-    for (const base of [this.base, this.fallbackBase]) {
+    const up = this.directUp();
+    for (const target of [...(up ? [up] : []), this.base + '-att', this.fallbackBase + '-att']) {
       if (this.ctrl.signal.aborted) return null;
       const url = await new Promise<string | null>(done => {
         const x = new XMLHttpRequest();
-        x.open('PUT', base + '-att');
+        x.open('PUT', target);
         x.setRequestHeader('Filename', 'v.bin');
         x.responseType = 'json';
         x.timeout = 120e3;

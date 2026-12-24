@@ -142,6 +142,11 @@ function onEvent(e: Ev) {
     case 'goto': if (e.mode && S.mode !== e.mode) switchTo(String(e.mode)); return;  // server asks to open a session (its result is ready)
     case 'jobs_data': jobsData(e); return;
     case 'ack': case 'live': case 'progress': markAcked(re); break;
+    case 'heard': {   // the bot fixed the text (Russian typed on the English layout): the bubble shows what the session got
+      const m = String(e.mode || S.waiting[re]?.mode || ''), it = m && e.text ? chat(m).find(i => i.id === re) : null;
+      if (it && !it.photo) { it.text = String(e.text); if (S.waiting[re]) S.waiting[re].text = it.text; saveChat(m); emit(); }
+      break;
+    }
     case 'stopped': clearWaiting(re); break;
     case 'error':
       if (S.waiting[re]) {
