@@ -263,7 +263,7 @@ export function Composer() {
     else if (T.text === v && T.p) Promise.race([T.p, new Promise<string>(r => window.setTimeout(() => r(v), 1500))]).then(go);
     else go(v);
   };
-  const sug = S.suggestions[S.mode];
+  const sug = S.suggestions[S.mode] || 'Чё там';  // owner's default when Claude predicts nothing
   return (
     <div id="composer">
       {S.quotes[S.mode] && (
