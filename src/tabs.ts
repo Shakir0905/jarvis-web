@@ -32,10 +32,12 @@ const FALLBACK: TabDef = { screen: 'chat', accent: '#8fd8ff', views: ['Chat'], c
 export const tabDef = (mode: string): TabDef => TABS[mode] || FALLBACK;
 // tabs the app adds itself (the bot does not list them as sessions)
 export const LOCAL_TABS = ['docs'];
+// sessions the owner hid from the app (the bot still keeps them)
+export const HIDDEN_TABS = ['shelf'];
 
 // Sidebar: icons instead of names, grouped by type (assistant, work, life, system); Alt+N and Ctrl+Tab follow this order
 export const TAB_GROUPS: string[][] = [
-  ['rvs', 'yasner', 'shelf', 'jobs'], ['chat', 'finance', 'flat', 'korzina'], ['bot'], ['music'], ['docs'],
+  ['rvs', 'yasner', 'jobs'], ['chat', 'finance', 'flat', 'korzina'], ['bot'], ['music'], ['docs'],
 ];
 // 24x24 stroke icons (SVG path data)
 export const TAB_ICONS: Record<string, string> = {

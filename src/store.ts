@@ -5,7 +5,7 @@ import { Box, enc, hex, parsePairing, type Pairing } from './crypto';
 import { md } from './md';
 import { LS } from './ls';
 import { Relay, viaTunnel, type Ev } from './relay';
-import { LOCAL_TABS, TABS, TAB_GROUPS, tabDef } from './tabs';
+import { HIDDEN_TABS, LOCAL_TABS, TABS, TAB_GROUPS, tabDef } from './tabs';
 
 export type Item = { id: string; mine: boolean; text: string; status?: string; replyTo?: string; options?: { title: string; reply: string }[]; photo?: string };
 export type Session = { mode: string; label: string };
@@ -70,7 +70,7 @@ const saveWaiting = () => LS.set('waiting', S.waiting);
 export const label = (m: string) => S.sessions.find(s => s.mode === m)?.label || tabDef(m).label || (m === FOOD ? 'Food' : m);
 // sidebar order: by type (TAB_GROUPS), unknown sessions at the end; one list per group for the sidebar
 export const tabGroups = () => {
-  const all = [...S.sessions.map(s => s.mode), ...LOCAL_TABS];
+  const all = [...S.sessions.map(s => s.mode).filter(m => !HIDDEN_TABS.includes(m)), ...LOCAL_TABS];
   const known = TAB_GROUPS.map(g => g.filter(m => all.includes(m)));
   const rest = all.filter(m => !TAB_GROUPS.some(g => g.includes(m)));
   return [...known, rest].filter(g => g.length);
