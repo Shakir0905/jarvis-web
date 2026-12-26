@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wash closet · concept</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:#1a1b1d;color:#d6d9dc;font:14px/1.35 system-ui,-apple-system,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{display:block;touch-action:none}
+header{position:fixed;left:max(16px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));font-size:12px;letter-spacing:.04em;color:#8d9196}
+nav{position:fixed;left:50%;transform:translateX(-50%);bottom:max(18px,env(safe-area-inset-bottom));display:flex;gap:4px;width:max-content;white-space:nowrap}
+button{color:#c9ccd0;border:0;background:none;font:inherit;font-size:15px;letter-spacing:.03em;padding:10px 16px;cursor:pointer}
+button:hover{color:#fff}
+button[aria-pressed=true]{color:#9cc6d8}
+button:disabled{color:#5d6166;cursor:default}
+#status{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(18px,env(safe-area-inset-bottom)) + 48px);font-size:12px;letter-spacing:.05em;color:#8d9196;white-space:nowrap;transition:opacity .4s}
+.tag{position:fixed;left:0;top:0;pointer-events:none;font-size:12px;letter-spacing:.03em;color:#e4e7ea;background:rgba(30,32,35,.78);padding:5px 9px;border-radius:6px;white-space:nowrap;opacity:0;transition:opacity .3s;transform:translate(-50%,-130%)}
+.shot header,.shot nav,.shot #status{display:none}
+</style>
+<header>Wash closet · concept</header>
+<div id="status">Loading…</div>
+<nav><button id="wash">Wash</button><button id="open" aria-pressed="false">Open</button><button id="close" aria-pressed="false">Close-up</button></nav>
+<div class="tag" id="tip"></div>
+<div class="tag" id="steamTag">Steam press</div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}
+</script>
+<script>
+window.addEventListener('error',()=>document.getElementById('status').textContent='Load error. Check CDN access and WebGL.')
+</script>
+<script type="module">
+import * as T from 'three'
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+
+const params=new URLSearchParams(location.search), shot=params.has('shot')
+document.body.classList.toggle('shot',shot)
+const $=id=>document.getElementById(id), statusEl=$('status'), tip=$('tip'), steamTag=$('steamTag')
+const BG=0x1a1b1d, ICE=0x9cc6d8, pi=Math.PI
+const lerp=(a,b,t)=>a+(b-a)*t, clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v))
+const ease=t=>t<.5?2*t*t:1-(-2*t+2)**2/2, smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t)}
+
+const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:shot})
+renderer.setPixelRatio(Math.min(devicePixelRatio,2))
+renderer.toneMapping=T.ACESFilmicToneMapping
+renderer.toneMappingExposure=1.05
+renderer.shadowMap.enabled=true
+renderer.shadowMap.type=T.PCFSoftShadowMap
+const canvas=renderer.domElement
+document.body.prepend(canvas)
+
+const scene=new T.Scene()
+scene.background=new T.Color(BG)
+scene.fog=new T.Fog(BG,7,16)
+const pmrem=new T.PMREMGenerator(renderer)
+scene.environment=pmrem.fromScene(new RoomEnvironment(),.04).texture
+scene.environmentIntensity=.5
+
+const camera=new T.PerspectiveCamera(42,1,.02,40), controls=new OrbitControls(camera,canvas)
+controls.enableDamping=true
+controls.minDistance=.3
+controls.maxDistance=6
+controls.maxPolarAngle=pi*.62
+
+scene.add(new T.HemisphereLight(0xe2e8ec,0x1d1e20,.45))
+const sun=new T.DirectionalLight(0xfff3e8,1.7)
+sun.position.set(2.2,4.2,3.2)
+sun.target.position.set(.3,1,0)
+sun.castShadow=true
+sun.shadow.mapSize.set(1536,1536)
+Object.assign(sun.shadow.camera,{left:-2,right:2,top:2.6,bottom:-.6,near:1,far:10})
+sun.shadow.bias=-.0004
+sun.shadow.normalBias=.01
+scene.add(sun,sun.target)
+const fill=new T.DirectionalLight(0xd8e6f0,.35)
+fill.position.set(-3,2,2)
+scene.add(fill)
+
+// materials
+const std=(color,roughness=.82,metalness=.08,o={})=>new T.MeshStandardMaterial({color,roughness,metalness,...o})
+const graphite=std(0x35373b), graphiteDark=std(0x26282b,.9), graphiteMid=std(0x2e3034,.7,.2), backMat=std(0x2b2d30,.92)
+const alu=std(0xa4a8ad,.35,.85), steel=std(0x8e9398,.28,.9), hangerMat=std(0x5d6064,.5,.3), carMat=std(0x4a4d52,.45,.5)
+const iceMat=std(ICE,.6,0)
+const clear=(color,opacity,o={})=>new T.MeshPhysicalMaterial({color,opacity,transparent:true,depthWrite:false,roughness:.05,metalness:0,...o})
+const acrylic=clear(0xeef6fa,.07,{side:T.DoubleSide,envMapIntensity:.6})
+const waterMat=clear(0x8fc0d4,.17,{roughness:.1,envMapIntensity:.3})
+const surfMat=clear(0xb4d8e6,.3,{side:T.DoubleSide,roughness:.04})
+const glassMat=clear(0xd2dbdf,.1,{roughness:.12,side:T.DoubleSide})
+const shellMat=clear(0xdfe4e7,.28,{roughness:.25})
+
+function rbox(w,h,d,mat,x,y,z,r){
+  const m=new T.Mesh(new RoundedBoxGeometry(w,h,d,2,r??Math.min(.004,w/2.2,h/2.2,d/2.2)),mat)
+  m.position.set(x,y,z)
+  if(!mat.transparent){m.castShadow=true;m.receiveShadow=true}
+  return m
+}
+const add=(parent,...o)=>(parent.add(...o),o[0])
+
+// floor
+const floor=new T.Mesh(new T.PlaneGeometry(30,30),std(0x202124,.95,0))
+floor.rotation.x=-pi/2
+floor.receiveShadow=true
+scene.add(floor)
+
+// wardrobe carcass: x -0.74..1.52, depth z -0.27..0.16, height 2.40
+const H=2.4, X0=-.74, X1=1.52, XM=(X0+X1)/2, ZB=-.27, ZF=.16, D=ZF-ZB, ZM=(ZF+ZB)/2
+const wardrobe=add(scene,new T.Group())
+wardrobe.add(
+  rbox(.02,H,D,graphite,X0+.01,H/2,ZM),
+  rbox(.02,H,D,graphite,X1-.01,H/2,ZM),
+  rbox(X1-X0,.025,D,graphite,XM,H-.0125,ZM),
+  rbox(X1-X0-.04,.06,D-.02,graphiteDark,XM,.03,ZM-.01),
+  rbox(X1-X0-.04,H-.06,.012,backMat,XM,H/2,ZB+.006),
+  rbox(X1-.2-.04+.02,.02,D-.02,graphite,(.2+X1-.02)/2,.07,ZM)
+)
+// left section: closed door
+wardrobe.add(rbox(.53,H-.08,.02,graphite,-.465,H/2,ZF+.01,.006), rbox(.006,.5,.006,graphiteDark,-.215,1.15,ZF+.021))
+// right section: drawers, shelf with folded stacks
+for(const [x,w] of [[.535,.63],[1.17,.63]]) for(const y of [.185,.395]){
+  wardrobe.add(rbox(w,.2,.02,graphite,x,y,ZF-.01,.005), rbox(.12,.008,.012,alu,x,y+.06,ZF+.006))
+}
+wardrobe.add(rbox(.62*2+.03,.02,.4,graphite,(.2+X1)/2,.505,ZM-.01))
+wardrobe.add(rbox(X1-.22-.02,.02,D-.04,graphite,(.21+X1-.02)/2,.95,ZM-.01))
+const folded=[0xd7d5cf,0x9da6ad,0x5a5f66,0xc8bfae,0x7f8a92]
+folded.forEach((c,i)=>{
+  const m=std(c,.95,0), x=.36+i*.24
+  for(let k=0;k<3+(i%2);k++) wardrobe.add(rbox(.2,.035,.26,m,x,.98+k*.037,-.06,.008))
+})
+
+// column module: x -0.2..0.2, z -0.15..0.15
+const col=add(scene,new T.Group())
+col.add(
+  rbox(.016,H-.08,.3,graphite,-.2,(.06+H-.025)/2,0),
+  rbox(.016,1.42,.3,graphite,.2,.06+.71,0),
+  rbox(.016,.075,.3,graphite,.2,2.3+.0375,0),
+  rbox(.384,H-.085,.01,graphiteDark,0,(.06+H-.025)/2,-.145),
+  rbox(.384,.02,.29,graphite,0,.35,0),
+  rbox(.36,.004,.004,iceMat,0,.341,.147,.0015)
+)
+// glass door, hinged on left edge
+const door=add(col,new T.Group())
+door.position.set(-.2,0,.154)
+door.userData.pass=true
+door.add(rbox(.396,H-.09,.006,glassMat,.199,(.065+H-.025)/2,0,.002))
+door.add(rbox(.396,.024,.012,graphite,.199,.077,0), rbox(.396,.024,.012,graphite,.199,H-.037,0), rbox(.008,.36,.012,alu,.383,1.15,.012,.003))
+
+// tank: x ±0.165, z ±0.125, y 0.36..1.46
+const TY0=.36, TY1=1.46, TW=.33, TD=.25, WT=.008, WATER=1.38
+const tank=add(col,new T.Group())
+tank.userData.label='Ultrasonic tank'
+tank.add(
+  rbox(TW,TY1-TY0,WT,acrylic,0,(TY0+TY1)/2,TD/2-WT/2,.002),
+  rbox(TW,TY1-TY0,WT,acrylic,0,(TY0+TY1)/2,-TD/2+WT/2,.002),
+  rbox(WT,TY1-TY0,TD-2*WT,acrylic,-TW/2+WT/2,(TY0+TY1)/2,0,.002),
+  rbox(WT,TY1-TY0,TD-2*WT,acrylic,TW/2-WT/2,(TY0+TY1)/2,0,.002),
+  rbox(TW,WT,TD,acrylic,0,TY0+WT/2,0,.002)
+)
+const IW=TW-2*WT, ID=TD-2*WT, IY0=TY0+WT
+const water=add(tank,new T.Mesh(new T.BoxGeometry(IW-.002,WATER-IY0,ID-.002),waterMat))
+water.position.y=(IY0+WATER)/2
+const surfGeo=new T.PlaneGeometry(IW-.002,ID-.002,22,16).rotateX(-pi/2)
+const surface=add(tank,new T.Mesh(surfGeo,surfMat))
+surface.position.y=WATER
+tank.children.forEach(m=>m.renderOrder=3)
+water.renderOrder=1
+surface.renderOrder=2
+
+// transducer plates on the tank back wall
+const transducers=add(col,new T.Group())
+transducers.userData.label='Transducers'
+const plates=[]
+for(let i=0;i<5;i++) for(const x of [-.065,.065]) plates.push(add(transducers,rbox(.075,.075,.009,steel,x,.52+i*.2,-.1305,.003)))
+
+// dryer grille above the tank
+const dryer=add(col,new T.Group())
+dryer.userData.label='Dryer'
+dryer.add(rbox(.3,.5,.012,graphiteMid,0,1.83,-.134,.005))
+for(let i=0;i<13;i++) dryer.add(rbox(.27,.011,.008,steel,0,1.626+i*.034,-.126,.003))
+
+// water cartridges: clean / dirty
+const carts=add(col,new T.Group())
+carts.userData.label='Water cartridges'
+for(const [x,c,o,lvl] of [[-.087,ICE,.5,.17],[.087,0x8b9086,.6,.09]]){
+  const s=add(carts,rbox(.15,.24,.24,shellMat,x,.19,-.005,.014))
+  s.renderOrder=2
+  const w=add(carts,rbox(.13,lvl,.22,clear(c,o,{roughness:.3}),x,.08+lvl/2,-.005,.01))
+  w.renderOrder=1
+  carts.add(rbox(.07,.012,.014,alu,x,.285,.12,.005), rbox(.02,.03,.02,steel,x,.325,-.06,.004))
+}
+
+// rail across the whole wardrobe
+const RAILY=2.235
+const rail=add(scene,new T.Group())
+rail.userData.label='Rail'
+rail.add(rbox(X1-X0-.04,.03,.024,alu,XM,RAILY,0,.006))
+for(const x of [-.5,.75,1.35]) rail.add(rbox(.03,.12,.016,alu,x,RAILY+.075,0,.004))
+
+// shirts on hangers
+function shirtGeometry(){
+  const s=new T.Shape()
+  s.moveTo(-.028,0)
+  s.lineTo(-.105,-.03);s.lineTo(-.11,-.07);s.lineTo(-.088,-.1);s.lineTo(-.088,-.56)
+  s.quadraticCurveTo(-.088,-.6,-.05,-.6);s.quadraticCurveTo(0,-.585,.05,-.6);s.quadraticCurveTo(.088,-.6,.088,-.56)
+  s.lineTo(.088,-.1);s.lineTo(.11,-.07);s.lineTo(.105,-.03);s.lineTo(.028,0)
+  s.quadraticCurveTo(0,-.025,-.028,0)
+  const g=new T.ExtrudeGeometry(s,{depth:.016,bevelEnabled:true,bevelThickness:.011,bevelSize:.007,bevelSegments:3,curveSegments:8})
+  return g.translate(0,0,-.008).rotateY(pi/2)
+}
+const shirtGeo=shirtGeometry()
+function bar(parent,a,b,r=.0028){
+  const v=new T.Vector3().subVectors(b,a), m=new T.Mesh(new T.CylinderGeometry(r,r,v.length(),8),hangerMat)
+  m.position.copy(a).addScaledVector(v,.5)
+  m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v.normalize())
+  m.castShadow=true
+  parent.add(m)
+}
+const cableGeo=new T.CylinderGeometry(.0012,.0012,1,6).translate(0,-.5,0)
+const HOMES=[.42,.59,.76,.93,1.1], COLORS=[0xe9e9e5,0xc6d6df,0xcfc5b3,0xb6babe,0x4b4e53]
+const items=HOMES.map((x,i)=>{
+  const root=add(scene,new T.Group())
+  root.position.set(x,RAILY-.03,0)
+  const car=add(root,rbox(.046,.03,.036,carMat,0,0,0,.006))
+  car.userData.label='Rail'
+  const cable=add(root,new T.Mesh(cableGeo,steel))
+  cable.position.y=-.015
+  const hanger=add(root,new T.Group())
+  hanger.rotation.y=-.5
+  hanger.userData.pass=true
+  const hook=add(hanger,new T.Mesh(new T.TorusGeometry(.013,.0022,6,16,pi*1.4),hangerMat))
+  hook.rotation.set(0,pi/2,-pi*.2)
+  hook.position.y=-.014
+  const V=(z,y)=>new T.Vector3(0,y,z)
+  bar(hanger,V(0,-.026),V(0,-.048))
+  bar(hanger,V(0,-.048),V(-.1,-.088)); bar(hanger,V(0,-.048),V(.1,-.088)); bar(hanger,V(-.1,-.088),V(.1,-.088))
+  const mat=std(COLORS[i],.92,0), shirt=add(hanger,new T.Group())
+  shirt.position.y=-.052
+  const body=add(shirt,new T.Mesh(shirtGeo,mat))
+  body.castShadow=body.receiveShadow=true
+  shirt.add(rbox(.036,.4,.028,mat,0,-.29,-.098,.012), rbox(.036,.4,.028,mat,0,-.29,.098,.012), rbox(.046,.03,.07,mat,0,-.016,0,.012))
+  return {root,cable,hanger,shirt,mat,base:new T.Color(COLORS[i]),home:x,x,drop:0,wet:0,swing:0}
+})
+function placeItem(it){
+  it.root.position.x=it.x
+  it.cable.scale.y=.02+it.drop
+  it.hanger.position.y=-.035-it.drop
+  it.mat.color.copy(it.base).multiplyScalar(1-.38*it.wet)
+  it.mat.roughness=.92-.4*it.wet
+}
+items.forEach(placeItem)
+
+// bubbles inside the tank
+const NB=170, bubbleMat=new T.MeshStandardMaterial({color:0xf2f8fb,roughness:.1,transparent:true,opacity:.55,depthWrite:false})
+const bubbles=add(col,new T.InstancedMesh(new T.SphereGeometry(1,8,6),bubbleMat,NB))
+bubbles.raycast=()=>{}
+bubbles.renderOrder=2
+bubbles.frustumCulled=false
+const B=Array.from({length:NB},()=>({alive:false,x:0,y:0,z:0,s:0,v:0,ph:Math.random()*6}))
+// drips falling from lifted shirts
+const ND=40, drips=add(col,new T.InstancedMesh(new T.SphereGeometry(1,6,5),bubbleMat,ND))
+drips.raycast=()=>{}
+drips.frustumCulled=false
+const DR=Array.from({length:ND},()=>({alive:false,x:0,y:0,z:0,v:0}))
+const dummy=new T.Object3D()
+function hide(mesh,i){dummy.scale.setScalar(0);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix)}
+for(let i=0;i<NB;i++) hide(bubbles,i)
+for(let i=0;i<ND;i++) hide(drips,i)
+
+// warm-air shimmer
+const shimmerMat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{t:{value:0},op:{value:0}},
+  vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`varying vec2 vUv;uniform float t,op;
+  void main(){float w=sin(vUv.y*46.-t*4.+sin(vUv.x*8.+t*1.7)*2.2+sin(vUv.x*19.-t*2.3)*.6);
+  float e=smoothstep(0.,.18,vUv.x)*smoothstep(1.,.82,vUv.x)*smoothstep(0.,.15,vUv.y)*smoothstep(1.,.65,vUv.y);
+  gl_FragColor=vec4(1.,.94,.86,smoothstep(.55,1.,w)*e*op);}`})
+const shimmers=[-.11,.03,.125].map(z=>{const m=add(col,new T.Mesh(new T.PlaneGeometry(.34,.66),shimmerMat));m.position.set(0,1.86,z);m.renderOrder=4;m.raycast=()=>{};return m})
+
+// steam puffs
+const puffCanvas=document.createElement('canvas');puffCanvas.width=puffCanvas.height=64
+{const c=puffCanvas.getContext('2d'),g=c.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.5,'rgba(255,255,255,.35)');g.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=g;c.fillRect(0,0,64,64)}
+const puffTex=new T.CanvasTexture(puffCanvas)
+const puffs=Array.from({length:14},()=>{const s=add(col,new T.Sprite(new T.SpriteMaterial({map:puffTex,transparent:true,depthWrite:false,opacity:0,color:0xf4f6f7})));s.renderOrder=6;s.raycast=()=>{};s.userData={life:1,x:0,y:0,z:0,d:1};return s})
+let puffNext=0
+
+// camera views
+const views={start:{t:[new T.Vector3(.06,1.2,0),new T.Vector3(.2,1.24,0)],dir:new T.Vector3(.3,.12,1),h:[2.6,2.2]},near:{t:[new T.Vector3(0,.98,0),new T.Vector3(0,.98,0)],dir:new T.Vector3(.28,.1,1),h:[1.45,1.15]}}
+function viewPose(v){
+  const k=camera.aspect<1?0:1, h=v.h[k], d=h/2/Math.tan(camera.fov*pi/360)
+  return {p:v.t[k].clone().addScaledVector(v.dir.clone().normalize(),d),t:v.t[k].clone()}
+}
+let tween=null
+function goView(name,instant){
+  const to=viewPose(views[name])
+  if(instant){camera.position.copy(to.p);controls.target.copy(to.t);return}
+  tween={k:0,p0:camera.position.clone(),t0:controls.target.clone(),to}
+}
+
+function resize(){
+  renderer.setSize(innerWidth,innerHeight)
+  camera.aspect=innerWidth/innerHeight
+  camera.updateProjectionMatrix()
+}
+resize()
+goView('start',true)
+addEventListener('resize',resize)
+
+// UI
+const washBtn=$('wash'), openBtn=$('open'), closeBtn=$('close')
+let doorOpen=false, doorA=0, closeUp=false
+openBtn.onclick=()=>{doorOpen=!doorOpen;openBtn.setAttribute('aria-pressed',doorOpen)}
+closeBtn.onclick=()=>{closeUp=!closeUp;closeBtn.setAttribute('aria-pressed',closeUp);goView(closeUp?'near':'start')}
+
+const PH=[['gather',1,'Riding in'],['in',3,'Riding in'],['lower',2.4,'Lowering into tank'],['clean',4.6,'Ultrasonic clean'],['lift',2.4,'Lifting'],['dry',4.2,'Warm-air dry'],['steam',2.4,'Steam press'],['out',3.2,'Riding back'],['spread',1,'Riding back']]
+const TOTAL=PH.reduce((s,p)=>s+p[1],0), WASH=[0,1,2], DROP=.82
+let washT=-1
+washBtn.onclick=startWash
+function startWash(){if(washT>=0)return;washT=0;washBtn.disabled=true}
+function phaseAt(t){for(const p of PH){if(t<p[1])return [p[0],t/p[1],p[2]];t-=p[1]}return ['done',1,'']}
+
+function updateWash(dt,time){
+  const fx={bubbles:false,ripple:0,shimmer:0,steam:false,drips:false,pulse:false}
+  if(washT<0) return fx
+  washT+=dt
+  const [ph,p,label]=phaseAt(washT)
+  statusEl.textContent=label
+  WASH.forEach((idx,k)=>{
+    const it=items[idx], g=HOMES[0]+k*.08, c=-.08+k*.08
+    if(ph==='gather') it.x=lerp(it.home,g,ease(p))
+    else if(ph==='in') it.x=lerp(g,c,ease(p))
+    else if(ph==='out') it.x=lerp(c,g,ease(p))
+    else if(ph==='spread'||ph==='done') it.x=lerp(g,it.home,ease(p))
+    else it.x=c
+    it.drop=ph==='lower'?DROP*ease(p):ph==='clean'?DROP:ph==='lift'?DROP*(1-ease(p)):0
+    it.wet=ph==='lower'?smooth(.4,.95,p):ph==='clean'||ph==='lift'?1:ph==='dry'?1-.85*p:ph==='steam'?.15*(1-p):0
+    it.shirt.rotation.x=ph==='clean'?Math.sin(time*11+k*2)*.012:ph==='dry'?-.05-Math.sin(time*2.4+k*1.7)*.035*Math.min(1,p*4,(1-p)*4):0
+  })
+  fx.bubbles=ph==='clean'||(ph==='lower'&&p>.7)
+  fx.pulse=ph==='clean'
+  fx.ripple=ph==='lower'?smooth(.3,.6,p)*.004:ph==='clean'?.0022:ph==='lift'?.004*(1-p):0
+  fx.shimmer=ph==='dry'?Math.min(1,p*4,(1-p)*3)*.2:0
+  fx.steam=ph==='steam'&&p<.7
+  fx.drips=(ph==='lift'&&p>.8)||(ph==='dry'&&p<.35)
+  steamTag.style.opacity=ph==='steam'?1:0
+  if(ph==='done'){washT=-1;washBtn.disabled=false;statusEl.textContent=''}
+  return fx
+}
+
+// tap a part -> label
+const ray=new T.Raycaster(), ndc=new T.Vector2(), pickRoots=[col,rail,...items.map(i=>i.root)]
+let down=null, tipTimer=0
+canvas.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,t:performance.now()}})
+canvas.addEventListener('pointerup',e=>{
+  if(!down||Math.hypot(e.clientX-down.x,e.clientY-down.y)>8||performance.now()-down.t>500) return
+  ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1)
+  ray.setFromCamera(ndc,camera)
+  let found=null
+  const hits=ray.intersectObjects([...pickRoots,wardrobe],true)
+  for(const h of hits){
+    let o=h.object, label=null, pass=false
+    for(;o;o=o.parent){if(o.userData.label){label=o.userData.label;break}if(o.userData.pass)pass=true}
+    if(label){
+      if(label==='Ultrasonic tank'){const tr=hits.find(x=>transducers.children.includes(x.object));if(tr)label='Transducers'}
+      found={label,point:h.point};break
+    }
+    if(!pass) break
+  }
+  if(!found){tip.style.opacity=0;return}
+  tip.textContent=found.label
+  tip.style.left=e.clientX+'px'
+  tip.style.top=e.clientY+'px'
+  tip.style.opacity=1
+  tipTimer=2.4
+})
+
+function place(el,v){
+  const p=v.clone().project(camera)
+  el.style.left=(p.x+1)/2*innerWidth+'px'
+  el.style.top=(1-p.y)/2*innerHeight+'px'
+}
+
+const clock=new T.Clock(), tmp=new T.Vector3(), steamAnchor=new T.Vector3(0,2.12,.16)
+if(params.has('wash')){startWash();washT=+params.get('wash')||0}
+if(params.has('open')){doorOpen=true;openBtn.setAttribute('aria-pressed',true)}
+if(params.has('near')){closeUp=true;closeBtn.setAttribute('aria-pressed',true);goView('near',true)}
+statusEl.textContent=''
+
+renderer.setAnimationLoop(()=>{
+  const dt=Math.min(clock.getDelta(),.05), time=clock.elapsedTime
+  const fx=updateWash(dt,time)
+
+  // rail motion swing
+  for(const it of items){
+    const vx=(it.x-it.root.position.x)/Math.max(dt,1e-4)
+    it.swing=lerp(it.swing,clamp(vx*.25,-.12,.12),.08)
+    it.hanger.rotation.z=it.swing
+    placeItem(it)
+  }
+
+  // door
+  doorA=lerp(doorA,doorOpen?-1.5:0,1-Math.exp(-dt*4))
+  door.rotation.y=doorA
+
+  // bubbles
+  for(let i=0;i<NB;i++){
+    const b=B[i]
+    if(!b.alive){
+      if(fx.bubbles&&Math.random()<.12){Object.assign(b,{alive:true,x:(Math.random()-.5)*(IW-.03),z:-ID/2+.01+Math.random()*.12,y:IY0+.01+Math.random()*.85,s:.0015+Math.random()*.0035,v:.07+Math.random()*.2})}
+      else continue
+    }
+    b.y+=b.v*dt
+    b.x+=Math.sin(time*6+b.ph)*.0025*dt*10
+    b.z=Math.min(ID/2-.01,b.z+.02*dt)
+    if(b.y>WATER-.004){b.alive=false;hide(bubbles,i);continue}
+    dummy.position.set(b.x,b.y,b.z);dummy.scale.setScalar(b.s);dummy.updateMatrix();bubbles.setMatrixAt(i,dummy.matrix)
+  }
+  bubbles.instanceMatrix.needsUpdate=true
+
+  // drips
+  for(let i=0;i<ND;i++){
+    const d=DR[i]
+    if(!d.alive){
+      if(fx.drips&&Math.random()<.05){const it=items[WASH[i%3]];Object.assign(d,{alive:true,x:it.x+(Math.random()-.5)*.01,z:(Math.random()-.5)*.16,y:RAILY-.03-.035-it.drop-.65,v:0})}
+      else continue
+    }
+    d.v+=9.8*dt*.6;d.y-=d.v*dt
+    if(d.y<WATER){d.alive=false;hide(drips,i);continue}
+    dummy.position.set(d.x,d.y,d.z);dummy.scale.set(.0022,.0034,.0022);dummy.updateMatrix();drips.setMatrixAt(i,dummy.matrix)
+  }
+  drips.instanceMatrix.needsUpdate=true
+
+  // water surface ripple
+  const pos=surfGeo.attributes.position, amp=fx.ripple
+  surface.userData.amp=lerp(surface.userData.amp||0,amp,.05)
+  const a=surface.userData.amp
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i), z=pos.getZ(i)
+    pos.setY(i,a*(Math.sin(x*70+time*7)+Math.sin(z*90-time*9)*.7+Math.sin((x+z)*120+time*13)*.4))
+  }
+  pos.needsUpdate=true
+  surfGeo.computeVertexNormals()
+
+  // transducer pulse
+  plates.forEach((m,i)=>m.scale.z=fx.pulse?1+.35*Math.abs(Math.sin(time*40+i)):1)
+
+  // shimmer
+  shimmerMat.uniforms.t.value=time
+  shimmerMat.uniforms.op.value=lerp(shimmerMat.uniforms.op.value,fx.shimmer,.1)
+
+  // steam puffs
+  if(fx.steam&&time>puffNext){
+    const s=puffs.find(s=>s.userData.life>=1)
+    if(s){Object.assign(s.userData,{life:0,x:(Math.random()-.5)*.24,y:1.72+Math.random()*.3,z:.02+Math.random()*.1,d:1.4+Math.random()*.8})}
+    puffNext=time+.09
+  }
+  for(const s of puffs){
+    const u=s.userData
+    if(u.life>=1){s.material.opacity=0;continue}
+    u.life=Math.min(1,u.life+dt/u.d)
+    s.position.set(u.x,u.y+u.life*.16,u.z)
+    s.scale.setScalar(.06+u.life*.2)
+    s.material.opacity=Math.sin(u.life*pi)*.45
+  }
+  if(steamTag.style.opacity==='1') place(steamTag,steamAnchor)
+
+  // camera tween
+  if(tween){
+    tween.k=Math.min(1,tween.k+dt/1.1)
+    const e=ease(tween.k)
+    camera.position.lerpVectors(tween.p0,tween.to.p,e)
+    controls.target.lerpVectors(tween.t0,tween.to.t,e)
+    if(tween.k>=1) tween=null
+  }
+  if(tipTimer>0&&(tipTimer-=dt)<=0) tip.style.opacity=0
+  controls.update()
+  renderer.render(scene,camera)
+})
+</script>

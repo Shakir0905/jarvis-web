@@ -1,0 +1,1305 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Студия в Кудрово</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: полноэкранная 3D-сцена, поверх неё тонкий слой UI: шапка с видами сверху, карточка предмета снизу */
+:root {
+  --bg: #efeae3;
+  --scene: #ebe5dc;
+  --panel: rgba(250, 247, 242, 0.9);
+  --fg: #2a2724;
+  --muted: #736b62;
+  --line: #d8cfc3;
+  --accent: #8a6a48;
+  --accent-fg: #fffaf3;
+  --font: "Onest", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1b1a18; --scene: #22201d; --panel: rgba(38, 35, 32, 0.9);
+    --fg: #efe8de; --muted: #a89e92; --line: #3d3832; --accent: #c99a6a; --accent-fg: #1b1a18;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1b1a18; --scene: #22201d; --panel: rgba(38, 35, 32, 0.9);
+  --fg: #efe8de; --muted: #a89e92; --line: #3d3832; --accent: #c99a6a; --accent-fg: #1b1a18;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); overflow: hidden; }
+#app { position: relative; height: 100%; width: 100%; }
+#app canvas { position: absolute; inset: 0; display: block; touch-action: none; }
+.ui {
+  position: absolute; inset: 0; pointer-events: none;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+  padding-block: 14px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.top { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; min-width: 0; }
+.card {
+  pointer-events: auto; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 10px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.head { padding: 12px 14px; display: flex; flex-direction: column; gap: 3px; max-width: 100%; }
+.head h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; }
+.head p { margin: 0; color: var(--muted); font-size: 12.5px; }
+.bar { display: flex; gap: 6px; padding: 6px; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+.bar::-webkit-scrollbar { display: none; }
+.bar .sep { width: 1px; background: var(--line); flex: none; margin: 2px 2px; }
+button {
+  font: 500 13px var(--font); color: var(--fg); background: transparent; border: 1px solid transparent;
+  border-radius: 7px; padding: 7px 11px; cursor: pointer; white-space: nowrap; flex: none;
+}
+button:hover { border-color: var(--line); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+.bottom { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+#info { padding: 13px 15px; max-width: 360px; width: 100%; display: flex; flex-direction: column; gap: 5px; }
+#info .k { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); font-weight: 600; }
+#info h2 { margin: 0; font-size: 15px; font-weight: 600; }
+#info p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.hint { font-size: 12px; color: var(--muted); padding: 8px 11px; pointer-events: none; }
+@media (max-width: 560px) {
+  .hint { display: none; }
+  #info { max-width: none; }
+}
+.shot #app > :not(canvas) { display: none !important; }
+</style>
+
+<div id="app">
+  <div class="ui">
+    <div class="top">
+      <div class="card head">
+        <h1>Студия в Кудрово</h1>
+        <p>Тёплый минимализм · 22.1 м² · черновая модель по площадям плана, размеры уточним на обмере</p>
+      </div>
+      <div class="card bar" id="views" role="toolbar" aria-label="Виды">
+        <button id="v-all" data-view="all" aria-pressed="true">Общий</button>
+        <button id="v-plan" data-view="plan">План</button>
+        <button id="v-room" data-view="room">Комната</button>
+        <button id="v-kitchen" data-view="kitchen">Кухня</button>
+        <button id="v-desk" data-view="desk">Рабочее место</button>
+        <button id="v-bath" data-view="bath">Санузел</button>
+        <button id="v-hall" data-view="hall">Прихожая</button>
+        <button id="v-ceiling" data-view="ceiling">Потолок</button>
+        <span class="sep" aria-hidden="true"></span>
+        <button id="t-evening" aria-pressed="false">Вечер</button>
+        <button id="t-curtain" aria-pressed="false">Блэкаут</button>
+        <button id="t-walls" aria-pressed="false">Низкие стены</button>
+        <button id="t-sock" aria-pressed="false">Розетки</button>
+        <button id="t-heat" aria-pressed="false">Тёплый пол</button>
+      </div>
+    </div>
+    <div class="bottom">
+      <div class="card" id="sock-legend" hidden style="margin-bottom:8px;font-size:13px;line-height:1.7">
+        <span style="color:#f5f5f5">●</span> обычная &nbsp; <span style="color:#3b82f6">●</span> с USB-C &nbsp; <span style="color:#22d3ee">●</span> влагозащищённая IP44 &nbsp; <span style="color:#ef4444">●</span> силовая линия &nbsp; <span style="color:#22c55e">●</span> интернет / слаботочка
+      </div>
+      <div class="card" id="info" aria-live="polite">
+        <span class="k" id="info-k">Подсказка</span>
+        <h2 id="info-t">Нажми на любой предмет</h2>
+        <p id="info-d">Покажу, что это и из чего. Вращение — потянуть, масштаб — колесо или щипок.</p>
+      </div>
+      <div class="card hint">Тянуть — вращать · ПКМ — сдвиг · колесо — масштаб</div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function () {
+  const app = document.getElementById('app');
+  const H = 2.7;
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  const fullDpr=Math.min(window.devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(fullDpr);
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.physicallyCorrectLights = true;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  app.prepend(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 60);
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.maxPolarAngle = Math.PI - 0.08; // можно смотреть снизу вверх (потолок)
+  controls.minDistance = 0.4;
+  controls.maxDistance = 22;
+
+  let dirty=true;
+  controls.addEventListener('change',()=>{dirty=true;});
+  function sceneBg() {
+    const c = getComputedStyle(document.documentElement).getPropertyValue('--scene').trim() || '#ebe5dc';
+    dirty=true; scene.background = new THREE.Color(c).convertSRGBToLinear();
+  }
+  sceneBg();
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', sceneBg);
+  new MutationObserver(sceneBg).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  // Окружение для отражений (зеркала, сталь): отдельные карты на день и вечер
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  function makeEnv(bg, lamp, lampI) {
+    const s = new THREE.Scene();
+    const linear = hex => new THREE.Color(hex).convertSRGBToLinear();
+    s.background = linear(bg);
+    const g = new THREE.BoxGeometry(1, 1, 1);
+    function panel(x,y,z,w,h,d,hex,power) {
+      const mat = new THREE.MeshBasicMaterial({color:linear(hex).multiplyScalar(power)});
+      const m = new THREE.Mesh(g, mat);
+      m.position.set(x,y,z); m.scale.set(w,h,d); s.add(m);
+    }
+    // Светлые проёмы, простенки, тёмный пол и отражатели вне основной сцены.
+    panel(0,-2,0,12,.1,12,'#ac927a',lampI*.09);
+    panel(0,3,0,12,.1,12,'#fff6ed',lampI*.13);
+    for (const z of [-1.6,0,1.6]) panel(4,.25,z,.1,3.2,1.48,lamp,lampI);
+    panel(-3,0,-1,.1,5,2,'#473f38',.45);
+    panel(-3,1,1.4,.1,2,1.3,'#fce5cc',lampI*.25);
+    for (const z of [-3,3]) {
+      panel(0,2.4,z,6,.09,.1,'#ffdea9',4);
+      panel(0,-1.4,z,7,1.3,.1,'#514942',.35);
+    }
+    const t = pmrem.fromScene(s, .015).texture;
+    g.dispose(); s.children.forEach(m => m.material.dispose());
+    return t;
+  }
+  const envDay = makeEnv('#a6a4a1', '#ecf5ff', 4.2);
+  const envNight = makeEnv('#635448', '#adc8ed', .35);
+  pmrem.dispose();
+  scene.environment = envDay;
+
+  const pickables = [];
+  const mats = {};
+  function M(key, color, rough, metal, extra) {
+    if (mats[key]) return mats[key];
+    const p = Object.assign({ color: new THREE.Color(color).convertSRGBToLinear(), roughness: rough == null ? 0.85 : rough, metalness: metal || 0 }, extra || {});
+    mats[key] = new THREE.MeshStandardMaterial(p);
+    return mats[key];
+  }
+
+  function B(x0, x1, y0, y1, z0, z1, mat, info, parent, noShadow) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), mat);
+    m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+    const {position,normal,uv}=m.geometry.attributes;
+    for(let i=0;i<position.count;i++) {
+      const x=position.getX(i)+m.position.x, y=position.getY(i)+m.position.y, z=position.getZ(i)+m.position.z;
+      const u=normal.getX(i) ? -normal.getX(i)*z : x;
+      const v=normal.getY(i) ? -normal.getY(i)*z : y;
+      if(mat===mFront) uv.setXY(i,v,u+z0*.73);
+      else uv.setXY(i,u,v);
+    }
+    m.castShadow = !noShadow; m.receiveShadow = true;
+    if (info) { m.userData.info = info; pickables.push(m); }
+    (parent || scene).add(m);
+    return m;
+  }
+  function C(r, h, x, y, z, mat, info, parent, rot) {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 40), mat);
+    m.position.set(x, y, z);
+    if (rot) m.rotation.set(rot[0], rot[1], rot[2]);
+    m.castShadow = true; m.receiveShadow = true;
+    if (info) { m.userData.info = info; pickables.push(m); }
+    (parent || scene).add(m);
+    return m;
+  }
+
+  // открывающиеся фасады: клик по фасаду открывает/закрывает
+  const doors = [];
+  function hinge(m, px, py, pz, axis, angle, extra) {
+    const g = new THREE.Group(); g.position.set(px, py, pz); scene.add(g);
+    const d = { g: g, axis: axis, a: angle, t: 0, on: false, p0: g.position.clone() };
+    [m].concat(extra || []).forEach(function (o) { o.parent.remove(o); o.position.sub(g.position); g.add(o); o.userData.door = d; });
+    doors.push(d); return d;
+  }
+  function slide(m, px, py, pz, vec, extra) { const d = hinge(m, px, py, pz, null, 0, extra); d.v = new THREE.Vector3(...vec); return d; }
+  // пустой корпус, открыт в сторону +x (кухня): задняя стенка, бока, дно, верх, полки
+  function boxX(x0, x1, y0, y1, z0, z1, shelves, info, noTop) {
+    const t = 0.016;
+    B(x0, x0 + t, y0, y1, z0, z1, mCarc, info, null, true);
+    B(x0, x1, y0, y1, z0, z0 + t, mCarc, info, null, true); B(x0, x1, y0, y1, z1 - t, z1, mCarc, info, null, true);
+    B(x0, x1, y0, y0 + t, z0, z1, mCarc, info, null, true);
+    if (!noTop) B(x0, x1, y1 - t, y1, z0, z1, mCarc, info, null, true);
+    (shelves || []).forEach(function (y) { B(x0 + t, x1 - 0.02, y, y + t, z0 + t, z1 - t, mCarc, info, null, true); });
+  }
+  const I = function (k, t, d) { return { k: k, t: t, d: d }; };
+  const info = {
+    floor: I('Пол', 'Кварцвинил', 'Клеевой, 43 класс, дуб в тёплом тоне. Без порогов по всей квартире, робот проезжает везде.'),
+    skirt: I('Стены', 'Микроплинтус', 'Чёрный матовый алюминиевый профиль высотой 3 см, по всем окрашенным стенам и в санузле вдоль плитки (кроме душа). В санузле плинтуса нет.'),
+    ceiling: I('Потолок', 'Натяжной матовый потолок', 'Белый матовый, парящий: по периметру световая линия 2700 K, встроенные споты.'),
+    spots: I('Свет', 'Встроенные споты', 'Всего 3: 2 в комнате (диван и стол), 1 в прихожей. В санузле спотов нет: хватает контурной линии по периметру и подсветки зеркала. Основной свет — парящая линия по периметру и подсветка под кухонными шкафами. Чёрный ободок, 2700 K, диммер.'),
+    wall: I('Стены', 'Глубокоматовая краска', 'Моющаяся, 1 класс истирания, тёплый светлый оттенок. Плинтус: чёрный микроплинтус 3 см.'),
+    contour: I('Свет', 'Контурная подсветка потолка', 'Парящий профиль натяжного потолка только вдоль стен: комната, прихожая, санузел (IP44). Над шкафами до потолка (кухня, гардероб, зеркальный шкаф) линии нет — она обходит их, свет не падает на фасады. 2700–3000 K, CRI 90+, диммер, беспроводные выключатели Zigbee.'),
+    shaft: I('Инженерия', 'Вентшахта и стояки', 'Не трогаем по условиям ДДУ. Счётчики и узлы — за скрытыми люками под покраску и плитку.'),
+    door: I('Прихожая', 'Входная дверь с зеркалом', 'Ручка-нажимная чёрная матовая, сквозь накладку со стороны замка. Зеркальная МДФ-накладка во всю дверь с защитной плёнкой. Умный видеоглазок, механический замок 3–4 класса.'),
+        hidden: I('Двери', 'Дверь скрытого монтажа', 'Под покраску в цвет стены, без наличников.'),
+    openhang: I('Гардероб', 'Открытая секция у входа', 'Крайняя левая секция шкафа ~50 см без дверцы: верхняя одежда на штанге, внизу обувь на 2 уровнях (~8 пар), сверху закрытая антресоль с дверцей (сезонное, шапки). Пришёл — снял и повесил, не открывая дверей.'),
+    wardrobe: I('Гардероб', 'Встроенный шкаф на всю стену', 'Перегородки гардероба сносим (застройщик разрешил). Закрытый шкаф на всю стену прихожей ≈2.06 м, глубиной 60 см, от пола до потолка: 3 сплошные двери на всю высоту ~2.6 м без ручек (крайняя левая секция у входа открытая: одежда и обувь), push-to-open, со стабилизаторами, цвет как у кухни, теневой цоколь. Слева штанга, полки до потолка, обувь внизу; справа полки под сложенное, 2 выдвижных ящика внизу, верх под сезонное. Роутер и хаб с розеткой, свет по открыванию. Обувницы, вешалок и коврика нет: грязь и воду у двери убирает робот с мопами.'),
+    fridge: I('Кухня', 'Холодильник под столешницей', 'Встраиваемый под столешницу 60 см: высота 82 см, ~130 л, морозильная секция ~15–18 л внутри. Высокой колонны нет — столешница и верхние шкафы продолжаются до конца ряда, к углу стены санузла (торец закрыт панелью в цвет фасадов), рабочая поверхность +60 см. Фасад как у остальных, открывается за профиль Gola. Нажми — откроется.'),
+    flap: I('Кухня', 'Шторка для робота', 'Цоколь кухни 13 см по всей длине, чёрный матовый: зазоры и щель шторки в нём не видны. Клапан — часть цоколя, в одной плоскости, сплошная линия без ступенек, на петле сверху (как дверца для кота). Робот толкает её при выезде и заезде, потом она сама падает обратно. Нажми — откроется.'),
+    station: I('Кухня', 'Станция робота-пылесоса', 'Спрятана за обычным фасадом с профилем Gola, как остальные шкафы; снизу проём 13 см закрыт откидной чёрной шторкой в цвет цоколя: робот толкает её, выезжает и заезжает сам, шторка падает обратно — ни щели, ни робота не видно. Станция низкая, Dreame X60 Master (41.6×44.3×24.9 см, ~115–160 тыс. ₽) или X50 Master (41.8×41.6×24.9): ниша 30 см внизу, над ней 1 большой ящик. Станция с автоподачей воды и сливом в канализацию (подключение от мойки через соседний модуль: кран 1/2" с обратным клапаном + сифон с доп. отводом), мойка и сушка мопов. Внутри корпуса 41.8 см: X60 Master проходит с запасом 1 мм с каждой стороны, корпус модуля делать из 16 мм ЛДСП, чтобы было 42.6.'),
+    cargo: I('Кухня', 'Доборная панель 12 см', '12 см у торца закрыты общим фасадом холодильника: снаружи один сплошной фасад 70 см без узкой полосы, как у верхних шкафов.'),
+    base: I('Кухня', 'Нижние модули без ручек', 'Профиль Gola, матовые фасады светлый кашемир (Fenix / AGT Supramat) с защитой от отпечатков, без древесного рисунка. Длина кухни ≈2.48 м: доходит до линии стены прихожей, торец в одну плоскость со стеной.'),
+    drawers: I('Кухня', 'Ящики 45 см', 'Вместо посудомойки: 2 больших выдвижных ящика на доводчиках с Gola — тарелки, приборы, крупы.'),
+    counter: I('Кухня', 'Столешница и фартук', 'Керамогранит (спечённый камень) 12 мм одним материалом: горячую сковороду можно ставить прямо на него, не царапается, без стыков.'),
+    sink: I('Кухня', 'Мойка и настенный смеситель', 'Монолитная мойка из того же керамогранита, что и столешница, как раковина в санузле: без швов и бортика, щелевой слив графит. Один сенсорный настенный смеситель 3-в-1 скрытого монтажа, излив короткий, ~22 см, выходит из стены ровно, а носик на конце загнут под 45° вниз-вперёд: струя идёт наискосок к тебе и падает в передней половине чаши — тянуться к воде не надо: вода включается взмахом руки у ИК-датчика под изливом (грязными руками ничего не трогаешь), верхний рычаг задаёт температуру и включает вручную, нижний — питьевая после осмоса по отдельному каналу (воды не смешиваются). Блок питания в шкафу под мойкой. На столешнице ничего. Под мойкой сзади осмос без бака, спереди выдвижная мусорка на 2 ведра. Чаша 38×49 см: ширина прежняя, в глубину до самого фартука, полки сзади нет; задняя стенка чаши — продолжение фартука, одна плоскость без ступеньки. Фартук одной плитой уходит в чашу до дна, без шва. Внутри без выступов: стенки чаши гладко уходят от края столешницы до дна.'),
+    hood: I('Кухня', 'Встроенная вытяжка', 'Полностью скрытая: встроена в дно верхнего шкафа над плитой, снизу её закрывает свес фасадов — ни планки, ни металла не видно. Включается сенсором/с варочной (Hob2Hood), фильтр снизу. Отвод в вентканал с обратным клапаном.'),
+    dryer: I('Кухня', 'Сушка для посуды', 'Посудомойки нет, поэтому в шкафу над мойкой встроенная сушка: 2 решётки (тарелки и кружки) и поддон снизу. Помыл — поставил вверх, дверца закрыта, на столешнице пусто.'),
+    kettle: I('Кухня', 'Свободная столешница у стены', '36 см у торцевой стены: чайник или кофемашина. Резать — справа от мойки, на 45 см между мойкой и плитой. Внизу шкаф под кастрюли и сковороды.'),
+    hob: I('Кухня', 'Индукция домино 30 см', 'Сразу у мойки, над ящиками: мойка → плита → 45 см для нарезки над станцией робота (розетка — на торцевой стене) → столешница над холодильником. Резать не у стены, локтем не упираешься. Две конфорки, врезана заподлицо со столешницей, без рамки. Отдельная линия 4 мм².'),
+    air: I('Кухня', 'Аэрогриль', 'Вместо духовки. Живёт на варочной: плита с блокировкой от детей, случайно не включится; под ножки — силиконовый коврик. Над ним выдвижная вытяжка забирает пар. Шнур до блока розеток у торца.'),
+    soap: I('Кухня', 'Встроенный дозатор для Fairy', 'Носик торчит из стены рядом со смесителем, нажал — капнуло на губку. Бутылка 0.5 л с трубкой спрятана в верхнем шкафу над мойкой, доливается оттуда. На столешнице ни бутылки, ни дозатора.'),
+    sinkbox: I('Кухня', 'Модуль под мойкой', 'Сзади у стены фильтр обратного осмоса без бака (~16×42×37 см, типа Xiaomi H400G): чистая вода идёт в тот же настенный смеситель по отдельному каналу. Спереди выдвижная мусорка на всю ширину, 2 ведра по ~12 л (сортировка), открывается за профиль Gola — тянешь фасад, вёдра выезжают с ним. Нажми на фасад — откроется.'),
+    filter: I('Кухня', 'Фильтр воды под мойкой', 'Обратный осмос без накопительного бака, ~16×42×37 см, стоит у задней стенки, розетка рядом в шкафу. Картриджи меняются спереди, не снимая мусорку. Вода в смеситель 3-в-1 (нижний рычаг).'),
+    trash: I('Кухня', 'Мусорка под мойкой', 'Выдвижная система на всю ширину модуля: 2 ведра по ~12 л с крышками (смешанный и пластик). Выезжает вместе с фасадом (за профиль Gola) на 34 см. Фильтр сзади не мешает.'),
+    ksock: I('Кухня', 'Розетки кухни', 'Фартук совсем чистый: вдоль фартука в столешнице щель 2–3 см (как кабель-канал в рабочем столе), закрыта графитовой решёткой заподлицо: шнур проходит между прутьями, крошки и вода в шкаф не летят от рабочей зоны до варочной, шнуры аэрогриля и чайника опускаются в неё, блок 4 розеток (16 А) внутри шкафа под ней, за укороченными на 5 см ящиками: аэрогриль, чайник, кофемашина и что угодно ещё. Остальной фартук чистый. Холодильник, фильтр, вытяжка, смеситель — розетки внутри соседних шкафов. Варочная — отдельная линия 4 мм².'),
+    upper: I('Кухня', 'Верхние шкафы до потолка', 'Без ручек и без push: фасады свисают на 2.5 см ниже дна шкафа — за этот край открываешь пальцами снизу, он же прячет подсветку. Пыль сверху не копится. Внутри короб вытяжки с обратным клапаном и сушилка для посуды над мойкой.'),
+    led: I('Свет', 'Подсветка рабочей зоны', 'Лента 2700–3000 K в профиле под шкафами, свет на столешницу, не слепит.'),
+    robot: I('Техника', 'Робот-пылесос с мопами', 'Ø ~35 см, высота ~10 см. Сам моет и сушит мопы, воду берёт и сливает через станцию — вёдер нет.'),
+    sofa: I('Комната', 'Раскладной диван', 'Низкий, светлое букле в тон фасадов, мягкие скруглённые края, парит на утопленном дубовом цоколе. Спальное место на каждый день, внутри ящик для постельного белья и подушек. Рядом розетка с USB-C и бра для чтения.'),
+    bra: I('Свет', 'Бра у дивана', 'Тёплый свет для чтения, включается не вставая.'),
+    desk: I('Рабочее место', 'Подвесной стол 140 см', 'У стены с окном (до шторы 5 см): свет сбоку, монитор без бликов, проход у кухни ~1 м. Дуб, крепление на закладную в стене. Снизу кабель-лоток, розетки с USB-C, сверху одна щель у стены. Проводов не видно.'),
+    monitor: I('Рабочее место', 'Монитор на настенном кронштейне', 'Плоский VESA-кронштейн, экран в ~5 см от стены. Кабели сзади вниз в щель у стены и в лоток. Стол свободный.'),
+    chair: I('Рабочее место', 'Компьютерное кресло', ''),
+    laptop: I('Рабочее место', 'Ноутбук', 'Подключается к монитору одним кабелем USB-C (видео + зарядка), кабель уходит в щель у стены под монитором.'),
+    cable: I('Рабочее место', 'Кабели', 'В столе нет круглых люверсов: вдоль стены под монитором узкая щель-кабельканал 30×1.5 см, в неё уходят все провода (монитор сзади вниз, ноутбук одним USB-C по столу). В стену ничего не уходит, штробить не надо. Под столом графитовый кабель-лоток во всю длину, в него вшит блок розеток с USB-C; питание из стены выведено прямо в лоток, отдельной розетки на стене нет. Сверху видно только два аккуратных провода.'),
+    curtain: I('Окно', 'Шторы во всю стену', 'Скрытая ниша в натяжном потолке ~20 см: двойной карниз крепится к плите выше полотна, шторы выходят прямо из щели в потолке, карниза не видно. Блэкаут и тюль — по две половины на отдельных моторах от сети (розетка в нише): стык между окнами, можно открыть только окно или только балконную дверь. Половины уходят в углы — к дивану и к столу. Сценарии по расписанию и с телефона. Кнопка «Блэкаут» сверху закрывает.'),
+    radiator: I('Окно', 'Радиатор застройщика', 'Остаётся на месте (перенос запрещён ДДУ). Умная термоголовка Zigbee в связке с бризером держит заданную температуру по расписанию. После гарантии — внутрипольный конвектор по согласованию с УК.'),
+    washer: I('Санузел', 'Настенная стирально-сушильная машина под раковиной', 'Winia DWC-M25CW: 55×65×32 см, стирка 2.5 кг / сушка 1 кг (постельное — сушить в 2 захода). Висит на стене под столешницей на кронштейнах, пол под ней свободный (робот-пылесос проезжает). Вода и слив в стене за машиной, аквастоп, отдельная линия через УЗО.'),
+    bsink: I('Санузел', 'Подвесная раковина-монолит над стиралкой', 'Верх 96 см (под рост 173 — локоть ~108, умываться без наклона; под столешницей помещается машина 82 см). Керамогранитная столешница с неглубокой чашей на скрытых кронштейнах, слив и сифон сбоку от машины. Смеситель из стены, брашированная сталь, сенсорный: ИК-датчик под изливом, рычаг — температура.'),
+    mirror: I('Санузел', 'Плоское зеркало над раковиной', 'Зеркало 72×98 см, ровно по ширине раковины, края в одну линию, от смесителя почти до потолка короба, заподлицо с плиткой, без дверцы и шкафа, снизу тёплая подсветка.'),
+    bniche: I('Санузел', 'Открытая кафельная ниша над раковиной', 'Короб 15 см только над раковиной, в нём ниша 68×32 см глубиной ~13 см, облицована той же плиткой, без дверец. Внутри LED сверху и зарядная зона: 2 розетки + 2 USB-C (через УЗО, IP44) на боковине. Стоят и заряжаются ирригатор (беспроводной), электрощётки, триммер, бритва; на столешнице пусто.'),
+        toilet: I('Санузел', 'Умный унитаз', 'Напольный, вся механика в низком корпусе прямо за чашей, без бачка, инсталляции и короба: автосмыв, подогрев сиденья, биде.'),
+    glass: I('Санузел', 'Стекло душа', 'Одна панель walk-in 60 см без штанги и рамки: закалённое рифлёное 10 мм, низ в профиле, утопленном в пол под плитку, сбоку тонкий профиль в стене. Не шатается. Без дверцы.'),
+    mix: I('Санузел', 'Сенсорная панель душа', 'Электронный термостат скрытого монтажа: снаружи плоская стеклянная сенсорная панель с экраном температуры (запоминает 38°). Касание — тропический душ / ручная лейка / излив, вода сразу нужной температуры. Стоит у входа в душ, вне струи: включаешь, не намокнув. Блок управления в скрытом люке, питание через УЗО.'),
+    wudu: I('Санузел', 'Излив для омовения', 'Выступает из стены на 19 см, высота 105 см — под рост 173: руки до локтей и лицо без наклона. Включается датчиком: поднёс руки — вода нужной температуры, убрал — выключилась. Ноги — ручной лейкой.'),
+    hand: I('Санузел', 'Ручная лейка на штанге', 'Держатель двигается 90–190 см, удобно и высокому, и невысокому; ноги мыть удобно.'),
+    shower: I('Санузел', 'Душ без поддона', 'Пол — тот же влагостойкий кварцвинил с уклоном к пристенному трапу (слив уходит в стену, на полу решётки нет), полная обмазочная гидроизоляция, электрический тёплый пол.'),
+    rain: I('Санузел', 'Тропический душ в потолке', 'Встроен в потолок из влагостойкого ГКЛ над душем.'),
+    towel: I('Санузел', 'Полотенце', 'Быстросохнущее полотенце на двух графитовых крючках ~155 см на стене справа от раковины, вплотную к двери: протянул руку от раковины — взял, из душа по пути к выходу. Полотенцесушителя нет.'),
+    btile: I('Санузел', 'Широкоформатный керамогранит', 'Стены плитами 60×120, уложены вертикально (визуально выше потолок), под тёплый светлый камень. Пол санузла, включая душ, тот же влагостойкий клеевой кварцвинил, что во всей квартире.'),
+    balcony: I('Балкон', 'Балкон 2.20 м²', 'Утепляем при согласовании тёплого остекления с УК. Иначе — аккуратное хранение.'),
+    breezer: I('Воздух', 'Бризер TION Lite', 'Самый компактный с подогревом: 26×26×13 см, до 100 м³/ч, фильтр G4 + докупить E11. Приточная вентиляция, окна можно не открывать. Тихий ночной режим, управление со смартфона. Решётку на фасаде согласовать с УК.'),
+    intercom: I('Прихожая', 'Умный домофон', 'Видеомонитор с сенсорным экраном у входной двери, 1.5 м от пола: видно, кто звонит, открыть подъезд с экрана или с телефона из любой точки. Работает вместе с видеоглазком. Совместимость с домофоном дома уточнить у УК, кабель заложить до штукатурки.'),
+    bfan: I('Санузел', 'Умная вытяжка', 'Тихий вентилятор (до 25 дБ) с обратным клапаном. Включается сам: датчик присутствия — зашёл, работает; вышел — дует ещё ~10 мин. Датчик влажности — после душа работает до осушения.'),
+    presence: I('Умный дом', 'Датчик присутствия', 'mmWave, Zigbee: видит человека, даже если он неподвижен. Включает свет и вытяжку, выключает после выхода.'),
+    smoke: I('Безопасность', 'Пожарный датчик дома', 'Штатный датчик АПС застройщика: снимать нельзя, переносится на натяжной потолок по месту, согласовать с УК.'),
+    window: I('Окно', 'Окно и балконная дверь', 'ПВХ от застройщика.')
+  };
+
+  const mWall = M('wall', '#cfc4b5', 0.92);
+  const mDoorH = M('doorh', '#cbc0b0', 0.9);
+  const mShaft = M('shaft', '#bdb4a8', 0.95);
+  const mFront = M('front', '#a99d8d', 0.95);
+  const mCarc = M('carc', '#a29686', 0.9);
+  const mCounter = M('counter', '#c0b4a3', 0.4);
+  const mDark = M('dark', '#2a2826', 0.8);
+  const mGraph = M('graph', '#3b3b3d', 0.55, 0.3);
+  const mSteel = M('steel', '#c3c6c8', 0.32, 0.95);
+  const mOak = M('oak', '#b48a5e', 0.6);
+  const mWhite = M('white', '#f3f1ec', 0.6);
+  const mTile = M('tile', '#c4b6a3', 0.45);
+  const mTileD = M('tiled', '#b2a390', 0.5);
+  const mSofa = M('sofa', '#cbbfae', 1);
+  const mGlass = M('glass', '#d6e6ec', 0.05, 0, { transparent: true, opacity: 0.18, depthWrite: false });
+  const mFluted = M('fluted', '#e4ecec', 0.25, 0, { transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide });
+  const mMirror = M('mirror', '#e6ecee', 0.03, 1);
+  const mTulle = M('tulle', '#f6f2ea', 1, 0, { transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide });
+  const mBlack = M('blackout', '#a89880', 1);
+  const mGlow = M('glow', '#ffcf99', 0.5, 0, { emissive: new THREE.Color('#ffb466').convertSRGBToLinear(), emissiveIntensity: 0.4 });
+
+  // Периодический шум с разным масштабом по осям. Высота и шероховатость
+  // зависят от того же рисунка, что и цвет. Все размеры UV заданы в метрах.
+  let seed = 719;
+  function random() {
+    seed = (Math.imul(seed,1664525)+1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+  const noiseTable = Float32Array.from({length:65536}, () => random()-.5);
+  function noise(x,y,w,h=w) {
+    x*=w; y*=h;
+    let i=Math.floor(x), j=Math.floor(y);
+    x-=i; y-=j; x*=x*(3-2*x); y*=y*(3-2*y);
+    const a=i&(w-1), b=(i+1)&(w-1), c=(j&(h-1))*256, d=((j+1)&(h-1))*256;
+    return (noiseTable[a+c]*(1-x)+noiseTable[b+c]*x)*(1-y)
+         + (noiseTable[a+d]*(1-x)+noiseTable[b+d]*x)*y;
+  }
+  function finish(materials,size,width,height,strength,sample) {
+    const n=size*size, relief=new Float32Array(n);
+    const maps=Array.from({length:3},()=>{
+      const c=document.createElement('canvas'); c.width=c.height=size;
+      const ctx=c.getContext('2d'), pixels=ctx.createImageData(size,size);
+      return {ctx,pixels,data:pixels.data};
+    });
+    const [rgb,normal,rough]=maps.map(m=>m.data);
+    for(let i=0;i<n;i++) {
+      const x=i%size, y=Math.floor(i/size), k=i*4;
+      const [v,z,r]=sample(x/size,y/size,random()-.5);
+      rgb[k]=rgb[k+1]=rgb[k+2]=v;
+      rough[k+1]=r; relief[i]=z;
+      rgb[k+3]=normal[k+3]=rough[k+3]=255;
+    }
+    for(let i=0;i<n;i++) {
+      const k=i*4, row=i-i%size;
+      const dx=(relief[row+((i-1)&(size-1))]-relief[row+((i+1)&(size-1))])*strength;
+      const dy=(relief[(i+size)%n]-relief[(i+n-size)%n])*strength*width/height;
+      const l=127/Math.sqrt(1+dx*dx+dy*dy);
+      normal[k]=128+l*dx; normal[k+1]=128+l*dy; normal[k+2]=128+l;
+    }
+    const [map,normalMap,roughnessMap]=maps.map(({ctx,pixels},i)=>{
+      ctx.putImageData(pixels,0,0);
+      const t=new THREE.CanvasTexture(ctx.canvas);
+      if(!i) t.encoding=THREE.sRGBEncoding;
+      t.wrapS=t.wrapT=THREE.RepeatWrapping;
+      t.repeat.set(1/width,1/height);
+      t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+      return t;
+    });
+    materials.forEach(m=>Object.assign(m,{map,normalMap,roughnessMap}));
+  }
+  const vinyl=M('vinyl','#b79a78',.72);
+  function oak(x,y,j,boards) {
+    const row=Math.floor(y*12), u=x*2+row*.38197;
+    const id=boards ? row*2+(Math.floor(u)%2) : 0;
+    const v=y+id*.371+.016*noise(x,y,4,8)+.004*noise(x,y,16,16);
+    const grain=noise(x,v,4,128)*28+noise(x,v,16,256)*25+noise(x,v,64,256)*14;
+    const joint=boards ? Math.max(0,1-Math.min(Math.abs(u-Math.round(u))*512,
+      Math.abs(y*12-Math.round(y*12))*85)/1.15) : 0;
+    return [228+grain+j*11+noiseTable[id]*21-joint*35, grain*.011+j*.07-joint*.5,218-grain+j*14];
+  }
+  finish([vinyl],1024,2.76,2.28,.32,(x,y,j)=>oak(x,y,j,true));
+  finish([mOak],1024,2.8,1.6,.24,(x,y,j)=>oak(x,y,j,false));
+  function stone(x,y,j,tiles) {
+    const a=noise(x,y,4), b=noise(x,y,16), c=noise(x,y,64);
+    const vein=Math.max(0,1-Math.abs(a+.24*b+.09*c)*36);
+    const d=Math.min(Math.abs(x*4-Math.round(x*4))*256,Math.abs(y*2-Math.round(y*2))*512);
+    const grout=tiles ? Math.max(0,Math.min(1,1.55-d)) : 0;
+    const v=a*20+b*15+c*12+noise(x,y,256)*11+j*10-vein*10;
+    return [238+v-56*grout,v*.004-grout*.65,212+v+grout*42];
+  }
+  finish([mTile,mTileD],1024,2.4,2.4,.45,(x,y,j)=>stone(x,y,j,true));
+  finish([mCounter],512,1.5,1.5,.16,(x,y,j)=>stone(x,y,j,false));
+  finish([mWall,mDoorH,mShaft],512,1,1,.12,(x,y,j)=>{
+    const f=j*14+noise(x,y,128)*7+noise(x,y,8)*4;
+    return [248+f,f*.034,244+f];
+  });
+  finish([mSofa,mBlack,M('pil1','#e6ddd0',1),M('pil2','#a8977f',1),M('rug','#d5cabc',1)],
+    512,.68,.68,.38,(x,y,j)=>{
+      const yarn=Math.sin(x*804.25)*Math.sin(y*804.25)+noise(x,y,256,32)+noise(x,y,32,256);
+      return [222+yarn*19+j*52+noise(x,y,16)*12,yarn*.21+j*.36,240+j*24];
+    });
+  finish([mFluted],256,.304,1,.91,(x,y,j)=>{
+    const f=Math.sin(x*Math.PI*48);
+    return [221+f*30,f,183+f*38];
+  });
+  mFluted.opacity=.26; mFluted.envMapIntensity=2.2;
+  mGlass.envMapIntensity=1.6;
+  // Складки тюля и просветы между нитями.
+  finish([mTulle],512,1.08,1,.44,(x,y,j)=>{
+    const a=2*Math.PI*(x*8+.14*Math.sin(x*12.566)+.035*Math.sin(y*6.283));
+    const fold=Math.cos(a)+.21*Math.sin(2*a);
+    return [218+fold*26+j*17,fold*4,239+j*20];
+  });
+  mTulle.alphaMap=mTulle.map;
+  mTulle.opacity=.39;
+  mTulle.emissiveMap=mTulle.map;
+  mTulle.emissive.set(0xfffaf4);
+  mGlass.emissive.set(0xd7e9ff);
+  // Скругление светотени на обивке без смещения вершин.
+  for(const mat of [mSofa,mats.pil1,mats.pil2]) {
+    mat.onBeforeCompile=shader=>{
+      shader.vertexShader='attribute vec4 border; varying vec4 edgeDist;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>', '#include <begin_vertex>\nedgeDist=border;');
+      shader.fragmentShader='varying vec4 edgeDist;\n'+shader.fragmentShader.replace(
+        '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        vec4 curve=1.0-smoothstep(vec4(0.),vec4(.036),edgeDist);
+        vec3 along=normalize(cross(dFdy(vViewPosition),normal)*dFdx(edgeDist.x)
+                            -cross(dFdx(vViewPosition),normal)*dFdy(edgeDist.x));
+        vec3 across=normalize(cross(dFdy(vViewPosition),normal)*dFdx(edgeDist.y)
+                             -cross(dFdx(vViewPosition),normal)*dFdy(edgeDist.y));
+        normal=normalize(normal+.68*(along*(curve.x-curve.z)+across*(curve.y-curve.w)));`);
+    };
+  }
+  mFront.color.set('#9b8f7f').convertSRGBToLinear(); mFront.roughness=.78;
+  mSteel.roughness=.24;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(5.34, 4.42), vinyl);
+  const floorUV=floor.geometry.attributes.uv;
+  for(let i=0;i<4;i++) floorUV.setXY(i,floorUV.getX(i)*5.34,floorUV.getY(i)*4.42);
+  floor.rotation.x = -Math.PI / 2; floor.position.set(2.67, 0, 2.21); floor.receiveShadow = true;
+  floor.userData.info = info.floor; pickables.push(floor); scene.add(floor);
+  B(-0.3, 6.6, -0.12, -0.002, -0.3, 4.72, M('slab', '#a59c90', 1), null, null, true);
+
+  // Стены (группа, чтобы опускать для обзора)
+  const walls = new THREE.Group(); scene.add(walls);
+  const W = function (x0, x1, y0, y1, z0, z1, mat, inf) { return B(x0, x1, y0, y1, z0, z1, mat || mWall, inf || info.wall, walls); };
+  W(-0.25, 0, 0, H, -0.25, 0.95);
+  W(-0.25, 0, 0, H, 1.85, 4.67);
+  W(-0.25, 0, 2.1, H, 0.95, 1.85);
+  W(-0.25, 5.59, 0, H, -0.25, 0);
+  W(-0.25, 5.59, 0, H, 4.42, 4.67);
+  W(5.34, 5.59, 0, H, -0.25, 0.78);
+  W(5.34, 5.59, 0, 0.85, 0.78, 1.70); W(5.34, 5.59, 2.4, H, 0.78, 1.70);
+  W(5.34, 5.59, 0, H, 1.70, 2.12);
+  W(5.34, 5.59, 0, 0.85, 2.12, 2.72); W(5.34, 5.59, 2.4, H, 2.12, 2.72);
+  W(5.34, 5.59, 2.3, H, 2.72, 3.50);
+  W(5.34, 5.59, 0, H, 3.50, 4.67);
+  // гардероб / прихожая
+  // перегородки гардероба сносим полностью (застройщик разрешил)
+  // прихожая / санузел
+  W(0, 0.67, 0, H, 1.94, 2.06); W(1.37, 2.06, 0, H, 1.94, 2.06); W(0.67, 1.37, 2.05, H, 1.94, 2.06);
+  // шахта и стена санузла
+  W(1.43, 2.06, 0, H, 2.06, 2.99, mShaft, info.shaft);
+  W(1.80, 2.06, 0, H, 2.99, 4.42);
+  // скрытые двери
+  B(0.68, 1.36, 0, 2.04, 1.97, 2.03, mDoorH, info.hidden, walls);
+  // облицовка санузла
+  W(0, 0.012, 0, H, 2.06, 4.42, mTile, info.btile);
+  W(0, 1.80, 0, H, 4.408, 4.42, mTile, info.btile);
+  W(1.788, 1.80, 0, H, 2.99, 4.42, mTile, info.btile);
+  W(1.418, 1.43, 0, H, 2.06, 2.99, mTile, info.btile);
+  W(1.43, 1.80, 0, H, 2.99, 3.002, mTile, info.btile);
+  W(0, 0.67, 0, H, 2.06, 2.072, mTile, info.btile); W(1.37, 1.43, 0, H, 2.06, 2.072, mTile, info.btile);
+  // микроплинтус: чёрный алюминиевый профиль 3 см по всем окрашенным стенам
+  const mSkirt = M('skirt', '#111111', 0.35, 0.6);
+  walls.children.slice().forEach(function (m) {
+    if (m.material !== mWall) return;
+    const bb = new THREE.Box3().setFromObject(m), lo = bb.min, hi = bb.max;
+    if (lo.y > 0.01) return;
+    const zs = Math.max(lo.z, 0), ze = Math.min(hi.z, 4.42), xs = Math.max(lo.x, 0), xe = Math.min(hi.x, 5.34);
+    if (ze - zs > 0.02) {
+      if (lo.x >= -0.001 && lo.x < 5.341) B(lo.x - 0.008, lo.x, 0, 0.03, zs, ze, mSkirt, info.skirt, walls, true).userData.wall = m;
+      if (hi.x > -0.001 && hi.x <= 5.341) B(hi.x, hi.x + 0.008, 0, 0.03, zs, ze, mSkirt, info.skirt, walls, true).userData.wall = m;
+    }
+    if (xe - xs > 0.02) {
+      if (lo.z >= -0.001 && lo.z < 4.421) B(xs, xe, 0, 0.03, lo.z - 0.008, lo.z, mSkirt, info.skirt, walls, true).userData.wall = m;
+      if (hi.z > -0.001 && hi.z <= 4.421) B(xs, xe, 0, 0.03, hi.z, hi.z + 0.008, mSkirt, info.skirt, walls, true).userData.wall = m;
+    }
+  });
+
+  // микроплинтус и в санузле (вдоль плитки, кроме зоны душа)
+  B(0.012, 0.02, 0, 0.03, 2.072, 3.49, mSkirt, info.skirt, walls, true);
+  B(0.95, 1.788, 0, 0.03, 4.40, 4.408, mSkirt, info.skirt, walls, true);
+  B(1.78, 1.788, 0, 0.03, 3.002, 4.408, mSkirt, info.skirt, walls, true);
+  B(1.418, 1.788, 0, 0.03, 3.002, 3.01, mSkirt, info.skirt, walls, true);
+  B(1.41, 1.418, 0, 0.03, 2.072, 3.002, mSkirt, info.skirt, walls, true);
+  B(0.012, 0.67, 0, 0.03, 2.072, 2.08, mSkirt, info.skirt, walls, true);
+  B(1.37, 1.418, 0, 0.03, 2.072, 2.08, mSkirt, info.skirt, walls, true);
+
+  // окна
+  [[0.78, 1.70, 0.85, 2.4], [2.12, 2.72, 0.85, 2.4], [2.72, 3.50, 0, 2.3]].forEach(function (w) {
+    const g = B(5.44, 5.46, w[2], w[3], w[0], w[1], mGlass, info.window, walls, true);
+    g.renderOrder = 2;
+    B(5.42, 5.48, w[2], w[2] + 0.06, w[0], w[1], mWhite, info.window, walls);
+    B(5.42, 5.48, w[3] - 0.06, w[3], w[0], w[1], mWhite, info.window, walls);
+    B(5.42, 5.48, w[2], w[3], w[0], w[0] + 0.06, mWhite, info.window, walls);
+    B(5.42, 5.48, w[2], w[3], w[1] - 0.06, w[1], mWhite, info.window, walls);
+  });
+
+  // балкон
+  B(5.59, 6.50, -0.06, 0, 1.95, 4.20, mTile, info.balcony);
+  B(6.45, 6.50, 0, 1.0, 1.95, 4.20, mWhite, info.balcony, walls);
+  B(5.59, 6.50, 0, 1.0, 1.95, 2.0, mWhite, info.balcony, walls);
+  B(5.59, 6.50, 0, 1.0, 4.15, 4.20, mWhite, info.balcony, walls);
+  const bg1 = B(6.46, 6.49, 1.0, 2.5, 1.95, 4.20, mGlass, info.balcony, walls, true); bg1.renderOrder = 2;
+
+  // контурная подсветка потолка
+  const strips = [];
+  [[2.06, 5.34, 0, 0.03], [2.43, 5.34, 4.39, 4.42]].forEach(function (s) {
+    strips.push(B(s[0], s[1], H - 0.07, H - 0.04, s[2], s[3], mGlow, info.contour, walls, true));
+  });
+  strips.push(B(5.31, 5.34, H - 0.07, H - 0.04, 0, 4.42, mGlow, info.contour, walls, true));
+  strips.push(B(0, 2.06, H - 0.07, H - 0.04, 1.915, 1.94, mGlow, info.contour, walls, true));
+
+  // потолок: виден только снизу (сверху прозрачен), споты и световая линия по периметру
+  const ceilG = new THREE.Group(); scene.add(ceilG);
+  const mCeil = M('ceil', '#f7f5f1', 0.95, 0, { emissive: new THREE.Color('#f4efe8').convertSRGBToLinear(), emissiveIntensity: 0.55 });
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(5.34, 4.42), mCeil);
+  ceil.rotation.x = Math.PI / 2; ceil.position.set(2.67, H, 2.21); ceil.receiveShadow = false;
+  ceil.userData.info = info.ceiling; ceilG.add(ceil);
+  const mSpot = M('spot', '#fff1dc', 0.4, 0, { emissive: new THREE.Color('#ffd9a8').convertSRGBToLinear(), emissiveIntensity: 0.8 });
+  const mRim = M('spotrim', '#141414', 0.4, 0.5);
+  // домофон-монитор в прихожей на стене санузла, у входной двери
+  B(0.14, 0.36, 1.43, 1.57, 1.928, 1.94, M('icom', '#111214', 0.1, 0.3), info.intercom);
+  B(0.15, 0.35, 1.44, 1.56, 1.927, 1.928, M('icoms', '#2d3a44', 0.2, 0, { emissive: '#3a5566', emissiveIntensity: 0.35 }), info.intercom, null, true);
+  // потолок: вытяжка и датчик присутствия в С/У, датчик движения в прихожей, пожарный датчик в комнате
+  B(1.18, 1.38, H - 0.008, H - 0.001, 2.25, 2.45, mWhite, info.bfan, ceilG);
+  [2.29, 2.33, 2.37, 2.41].forEach(z => B(1.21, 1.35, H - 0.009, H - 0.008, z, z + 0.012, mGraph, info.bfan, ceilG, true));
+  C(0.035, 0.014, 0.95, H - 0.007, 2.80, mWhite, info.presence, ceilG);
+  C(0.035, 0.014, 1.60, H - 0.007, 1.25, mWhite, info.presence, ceilG);
+  C(0.05, 0.045, 3.0, H - 0.0225, 2.4, mWhite, info.smoke, ceilG);
+  C(0.006, 0.002, 3.0, H - 0.046, 2.4, M('smled', '#c0392b', 0.4, 0, { emissive: '#c0392b', emissiveIntensity: 0.6 }), info.smoke, ceilG);
+  // минимум спотов: основной свет — парящая линия по периметру; споты только там, где нужен прямой свет
+  [[3.8, 1.3], [3.8, 3.2], [1.0, 1.2]].forEach(function (p) {
+    C(0.045, 0.004, p[0], H - 0.002, p[1], mRim, info.spots, ceilG);
+    C(0.032, 0.002, p[0], H - 0.005, p[1], mSpot, info.spots, ceilG);
+  });
+  const mLine = M('ceilline', '#fff0d8', 0.5, 0, { emissive: new THREE.Color('#ffb466').convertSRGBToLinear(), emissiveIntensity: 0.6 });
+  [[2.06, 5.34, 0.0, 0.025], [2.43, 5.34, 4.395, 4.42], [5.315, 5.34, 0, 4.42], [0, 2.06, 1.915, 1.94]].forEach(function (r) {
+    const g = new THREE.Mesh(new THREE.PlaneGeometry(r[1] - r[0], r[3] - r[2]), mLine);
+    g.rotation.x = Math.PI / 2; g.position.set((r[0] + r[1]) / 2, H - 0.003, (r[2] + r[3]) / 2);
+    g.userData.info = info.contour; ceilG.add(g);
+  });
+  // контур по всему периметру: прихожая, гардероб, санузел, кухонный угол
+  [[0, 0.025, 0.86, 1.94],
+   [0, 0.025, 0.625, 0.86],
+   [0.012, 1.788, 4.383, 4.408], [0.012, 0.037, 2.072, 2.58], [0.012, 0.185, 2.555, 2.58], [0.16, 0.185, 2.58, 3.46], [0.012, 0.185, 3.46, 3.485], [0.012, 0.037, 3.485, 4.408], [1.763, 1.788, 2.99, 4.408], [1.418, 1.788, 2.99, 3.015], [1.393, 1.418, 2.072, 2.99], [0.012, 1.418, 2.072, 2.097]
+  ].forEach(function (r) {
+    const g = new THREE.Mesh(new THREE.PlaneGeometry(r[1] - r[0], r[3] - r[2]), mLine);
+    g.rotation.x = Math.PI / 2; g.position.set((r[0] + r[1]) / 2, H - 0.003, (r[2] + r[3]) / 2);
+    g.userData.info = info.contour; ceilG.add(g);
+    // светящаяся полоса и при обзоре сверху: кухня, прихожая, шкаф, санузел
+    strips.push(B(r[0], r[1], H - 0.07, H - 0.04, r[2], r[3], mGlow, info.contour, walls, true));
+    // светящаяся полоса на стене под линией, как в комнате
+    strips.push(B(r[0], r[1], H - 0.07, H - 0.04, r[2], r[3], mGlow, info.contour, walls, true));
+  });
+
+  // прихожая
+  B(-0.10, -0.03, 0, 2.06, 0.97, 1.83, mMirror, info.door);
+  B(-0.11, -0.10, 0.02, 2.04, 0.98, 1.82, mGraph, info.door);
+  // ручка-нажимная чёрная матовая на зеркале, со стороны замка
+  C(0.026, 0.012, -0.024, 1.0, 1.74, mGraph, info.door, null, [0, 0, Math.PI / 2]);
+  B(-0.02, 0.035, 0.99, 1.01, 1.735, 1.745, mGraph, info.door);
+  B(0.02, 0.035, 0.99, 1.01, 1.60, 1.745, mGraph, info.door);
+
+  // встроенный шкаф: левый модуль 1.03 м у входной двери, глубина 60, от пола до потолка, сплошные фасады push-to-open
+  { const t = 0.018, w = info.wardrobe;
+    B(0, 1.03, 0.06, H, 0, t, mCarc, w, null, true);
+    B(0, t, 0.06, H, 0, 0.58, mCarc, w, null, true); B(1.03 - t, 1.03, 0.06, H, 0, 0.58, mCarc, w, null, true);
+    B(0, 1.03, 0.06, 0.06 + t, 0, 0.58, mCarc, w, null, true); B(0, 1.03, H - t, H, 0, 0.58, mCarc, w, null, true);
+    [0.32, 2.12, 2.42].forEach(y => B(t, 1.03 - t, y, y + t, t, 0.56, mCarc, w, null, true));
+    // крайняя левая секция у входа открытая, без дверцы: верхняя одежда на штанге, обувь внизу
+    B(0.515, 0.533, 0.078, H - t, t, 0.58, mCarc, info.openhang, null, true);
+    C(0.012, 0.515 - t, (t + 0.515) / 2, 1.98, 0.30, mSteel, info.openhang, null, [0, 0, Math.PI / 2]);
+    C(0.012, 1.03 - t - 0.533, (0.533 + 1.03 - t) / 2, 1.98, 0.30, mSteel, w, null, [0, 0, Math.PI / 2]);
+    B(0.06, 0.24, 0.98, 1.96, 0.10, 0.50, M('coat', '#4a4845', 0.9), info.openhang);
+    B(0.27, 0.46, 1.10, 1.96, 0.10, 0.50, M('coat2', '#8a7f70', 0.9), info.openhang);
+    B(0.46, 0.66, 1.20, 1.80, 0.12, 0.46, M('shirt', '#cfc8bc', 0.9), w);
+    [[0.04, 0.26], [0.28, 0.50]].forEach(r => B(r[0], r[1], 0.078, 0.19, 0.20, 0.50, M('shoe', '#2b2a29', 0.7), info.openhang));
+    [[0.04, 0.26], [0.28, 0.50]].forEach(r => B(r[0], r[1], 0.338, 0.45, 0.20, 0.50, M('shoe', '#2b2a29', 0.7), info.openhang)); }
+  // второй модуль до границы прихожей: полки под сложенное, ящики, верх под сезонное
+  { const t = 0.018, w = info.wardrobe, x0 = 1.03, x1 = 2.044;
+    B(x0, x1, 0.06, H, 0, t, mCarc, w, null, true);
+    B(x1 - t, x1, 0.06, H, 0, 0.58, mCarc, w, null, true);
+    B(x0, x1, 0.06, 0.06 + t, 0, 0.58, mCarc, w, null, true); B(x0, x1, H - t, H, 0, 0.58, mCarc, w, null, true);
+    [0.42, 0.78, 1.14, 1.50, 1.86, 2.12, 2.42].forEach(y => B(x0, x1 - t, y, y + t, t, 0.56, mCarc, w, null, true));
+    [[0.86, 1.08], [1.22, 1.44], [1.58, 1.80]].forEach(r => B(x0 + 0.06, x1 - 0.06, r[0], r[1], 0.08, 0.46, M('fold', '#d9d2c6', 0.95), w));
+    [0.07, 0.24].forEach(y => B(x0 + 0.03, x1 - t - 0.03, y + 0.01, y + 0.16, 0.04, 0.56, mCarc, w)); }
+  B(0, 2.044, 0, 0.06, 0, 0.52, mDark, info.wardrobe, null, true);
+  { B(0.002, 0.018, 0.065, 2.12, 0.58, 0.60, mFront, info.openhang);
+    // антресоль над открытой секцией: короткая дверца push-to-open, низ по линии полки
+    hinge(B(0.002, 0.515, 2.12, H - 0.004, 0.58, 0.60, mFront, info.openhang), 0.002, 0, 0.60, 'y', -1.7);
+    const fr = B(0.517, 1.028, 0.065, H - 0.004, 0.58, 0.60, mFront, info.wardrobe);
+    hinge(fr, 1.028, 0, 0.60, 'y', 1.7); }
+  { const fl = B(1.032, 1.536, 0.065, H - 0.004, 0.58, 0.60, mFront, info.wardrobe);
+    hinge(fl, 1.032, 0, 0.60, 'y', -1.7);
+    const fr = B(1.538, 2.042, 0.065, H - 0.004, 0.58, 0.60, mFront, info.wardrobe);
+    hinge(fr, 2.042, 0, 0.60, 'y', 1.7); }
+  B(2.044, 2.06, 0.06, H, 0, 0.60, mFront, info.wardrobe);
+
+  // кухня
+  // встраиваемый холодильник под столешницей 60 см: столешница и верхние шкафы идут до угла стены санузла
+  B(2.06, 2.60, 0.13, 0.86, 2.06, 2.66, mCarc, info.fridge, null, true);
+  B(2.599, 2.60, 0.14, 0.80, 2.08, 2.64, M('frin', '#eef0f1', 0.5), info.fridge, null, true);
+  B(2.06, 2.56, 0, 0.13, 2.06, 2.66, mDark, info.fridge, null, true);
+  // один сплошной фасад 70 см: холодильник + доборные 12 см, без отдельной узкой полосы (как верхние шкафы)
+  hinge(B(2.60, 2.64, 0.13, 0.79, 1.958, 2.658, mFront, info.fridge), 2.64, 0, 1.958, 'y', 1.7);
+  // торцевые панели в цвет фасадов: кухня доходит до линии стены прихожей, торец в одну плоскость со стеной
+  B(2.06, 2.64, 0, 0.86, 1.94, 1.956, mFront, info.base);
+  B(2.06, 2.43, 1.475, H - 0.008, 1.94, 1.956, mFront, info.upper);
+  // доборная глухая панель 12 см у торца
+  B(2.06, 2.60, 0.13, 0.86, 1.956, 2.06, mCarc, info.cargo, null, true);
+  B(2.06, 2.56, 0, 0.13, 1.956, 2.06, mDark, info.cargo, null, true);
+  // крайний модуль 45 см: снизу открытая ниша под станцию (вода+слив от мойки), сверху ящик
+  B(2.06, 2.60, 0.84, 0.86, 2.66, 3.11, mCarc, info.base, null, true);
+  // фасад с профилем Gola, снизу проём 13 см под откидной шторкой: робот выезжает сам, станции не видно
+  // станция низкая (Dreame X60/X50 Master, 25 см): внизу ниша 30 см за откидным фасадом, выше 1 большой ящик
+  hinge(B(2.60, 2.64, 0.13, 0.4585, 2.664, 3.106, mFront, info.station), 2.64, 0.13, 0, 'z', -1.2);
+  B(2.06, 2.60, 0.30, 0.318, 2.676, 3.094, mCarc, info.station, null, true);
+  [[0.4615, 0.79]].forEach(([y0, y1], i) => {
+    const f = B(2.60, 2.64, y0, y1, 2.664, 3.106, mFront, info.drawers);
+    const ex = [B(2.10, 2.58, y0 + 0.02, y0 + 0.035, 2.69, 3.08, mCarc, info.drawers, null, true),
+      B(2.10, 2.58, y0 + 0.035, y1 - 0.04, 2.69, 2.705, mCarc, info.drawers, null, true),
+      B(2.10, 2.58, y0 + 0.035, y1 - 0.04, 3.065, 3.08, mCarc, info.drawers, null, true)];
+    slide(f, 0, 0, 0, [0.38 - i * 0.04, 0, 0], ex); });
+  B(2.06, 2.60, 0.13, 0.84, 2.66, 2.676, mCarc, info.station); B(2.06, 2.545, 0, 0.13, 2.66, 2.676, mDark, info.station);
+  B(2.06, 2.60, 0.13, 0.84, 3.094, 3.11, mCarc, info.station); B(2.06, 2.545, 0, 0.13, 3.094, 3.11, mDark, info.station);
+  B(2.06, 2.072, 0, 0.30, 2.676, 3.094, mDark, info.station, null, true);
+  B(2.08, 2.523, 0, 0.249, 2.677, 3.093, M('stn', '#3b3a38', 0.5), info.station);
+  // шторка-клапан в линии цоколя: робот толкает её и выезжает, она падает обратно; щели и робота не видно
+  hinge(B(2.545, 2.56, 0.004, 0.128, 2.662, 3.108, mDark, info.flap), 2.56, 0.128, 0, 'z', 1.3);
+  // модуль 45 см вместо ПММ: 3 выдвижных ящика (посуда, приборы, крупы)
+  boxX(2.06, 2.60, 0.13, 0.86, 3.11, 3.56, [], info.drawers, true);
+  B(2.06, 2.56, 0, 0.13, 3.11, 4.42, mDark, info.base, null, true);
+  [[0.13, 0.4585], [0.4615, 0.79]].forEach(([y0, y1], i) => {
+    const f = B(2.60, 2.64, y0, y1, 3.112, 3.558, mFront, info.drawers);
+    const ex = [B(2.10, 2.58, y0 + 0.02, y0 + 0.035, 3.14, 3.53, mCarc, info.drawers, null, true),
+      B(2.10, 2.58, y0 + 0.035, y1 - 0.04, 3.14, 3.155, mCarc, info.drawers, null, true),
+      B(2.10, 2.58, y0 + 0.035, y1 - 0.04, 3.515, 3.53, mCarc, info.drawers, null, true)];
+    slide(f, 0, 0, 0, [0.42 - i * 0.04, 0, 0], ex); });
+  // модуль под мойкой: сзади фильтр-осмос без бака, спереди выдвижная мусорка на всю ширину
+  boxX(2.06, 2.60, 0.13, 0.695, 3.56, 4.06, [], info.sinkbox, true); // корпус ниже дна чаши, ничего не торчит в мойку
+  B(2.08, 2.24, 0.116, 0.48, 3.60, 4.02, M('ro', '#e9e7e3', 0.4), info.filter);
+  B(2.24, 2.242, 0.38, 0.44, 3.70, 3.90, mGraph, info.filter, null, true);
+  B(2.10, 2.12, 0.48, 0.70, 3.70, 3.71, M('tube', '#dcdcdc', 0.5), info.filter, null, true);
+  { const mBin = M('bin', '#3a3a3a', 0.6), fs = B(2.60, 2.64, 0.13, 0.79, 3.562, 4.058, mFront, info.sinkbox);
+    const ex = [B(2.27, 2.60, 0.13, 0.145, 3.58, 4.04, mCarc, info.trash, null, true),
+      B(2.29, 2.58, 0.145, 0.56, 3.59, 3.80, mBin, info.trash), B(2.29, 2.58, 0.145, 0.56, 3.82, 4.03, mBin, info.trash),
+      B(2.30, 2.57, 0.56, 0.565, 3.60, 3.79, M('binlid', '#262626', 0.5), info.trash, null, true),
+      B(2.30, 2.57, 0.56, 0.565, 3.83, 4.02, M('binlid', '#262626', 0.5), info.trash, null, true)];
+    slide(fs, 0, 0, 0, [0.34, 0, 0], ex); }
+  B(2.60, 2.625, 0.79, 0.84, 1.94, 4.42, mSteel, info.base, null, true);
+  // модуль под плитой: кастрюли
+  boxX(2.06, 2.60, 0.13, 0.86, 4.06, 4.42, [0.45], info.base);
+  hinge(B(2.60, 2.64, 0.13, 0.79, 4.062, 4.418, mFront, info.base), 2.64, 0, 4.418, 'y', -1.7);
+  // столешница с вырезом под подстольную мойку
+  B(2.09, 2.66, 0.86, 0.90, 1.94, 3.62, mCounter, info.counter);
+  B(2.06, 2.09, 0.86, 0.90, 1.94, 2.70, mCounter, info.counter); B(2.06, 2.09, 0.86, 0.90, 3.54, 3.62, mCounter, info.counter);
+  // щель 3 см вдоль фартука (как кабель-канал в рабочем столе): шнуры аэрогриля, чайника уходят вниз, розетки в шкафу
+  B(2.072, 2.09, 0.80, 0.805, 2.70, 3.54, mDark, info.ksock, null, true);
+  B(2.072, 2.09, 0.86, 0.90, 2.70, 2.702, mDark, info.ksock, null, true); B(2.072, 2.09, 0.86, 0.90, 3.538, 3.54, mDark, info.ksock, null, true);
+  // решётка заподлицо со столешницей (графит): шнур проходит между прутьями, крошки и вода не падают в шкаф
+  B(2.072, 2.09, 0.893, 0.899, 2.70, 2.706, mGraph, info.ksock); B(2.072, 2.09, 0.893, 0.899, 3.534, 3.54, mGraph, info.ksock);
+  B(2.072, 2.075, 0.893, 0.899, 2.70, 3.54, mGraph, info.ksock); B(2.087, 2.09, 0.893, 0.899, 2.70, 3.54, mGraph, info.ksock);
+  for (let z = 2.716; z < 3.53; z += 0.014) B(2.075, 2.087, 0.894, 0.899, z, z + 0.004, mGraph, info.ksock, null, true);
+  B(2.0725, 2.0735, 0.805, 0.90, 2.70, 3.54, mDark, info.ksock, null, true); B(2.0885, 2.0895, 0.805, 0.90, 2.70, 3.54, mDark, info.ksock, null, true);
+  B(2.06, 2.66, 0.86, 0.90, 4.0, 4.42, mCounter, info.counter);
+    B(2.56, 2.66, 0.86, 0.90, 3.62, 4.0, mCounter, info.counter);
+  // фартук одной плитой до дна мойки: задняя стенка чаши = тот же фартук, без шва и выступа
+  B(2.06, 2.072, 0.70, 1.5, 1.94, 4.42, mCounter, info.counter);
+  // мойка-монолит из того же керамогранита, что столешница (как в санузле)
+  B(2.072, 2.56, 0.70, 0.71, 3.62, 4.0, M('sinkb', '#b3a794', 0.5), info.sink, null, true);
+  B(2.56, 2.565, 0.70, 0.90, 3.615, 4.005, mCounter, info.sink, null, true);
+  B(2.072, 2.565, 0.70, 0.90, 3.615, 3.62, mCounter, info.sink, null, true);
+  B(2.072, 2.565, 0.70, 0.90, 4.0, 4.005, mCounter, info.sink, null, true);
+  C(0.035, 0.004, 2.33, 0.713, 3.81, mGraph, info.sink);
+  // настенный смеситель: всё в стене, на столешнице ничего
+  C(0.03, 0.006, 2.075, 1.10, 3.81, mSteel, info.sink, null, [0, 0, Math.PI / 2]);
+  // излив: из стены ровно горизонтально ~20 см, на конце носик загнут вниз-вперёд под 45° — струя бьёт наискосок к себе, в переднюю половину чаши
+  B(2.072, 2.275, 1.09, 1.11, 3.80, 3.82, mSteel, info.sink);
+  C(0.011, 0.06, 2.288, 1.082, 3.81, mSteel, info.sink, null, [0, 0, Math.PI / 4]);
+  B(2.072, 2.10, 1.145, 1.155, 3.805, 3.815, mSteel, info.sink);
+  // второй рычаг того же смесителя: питьевая вода после осмоса по отдельному каналу
+  B(2.072, 2.10, 1.045, 1.055, 3.805, 3.815, mSteel, info.sink);
+  // ИК-датчик под изливом: включение взмахом руки
+  B(2.24, 2.26, 1.086, 1.09, 3.805, 3.815, M('irs', '#151515', 0.2), info.sink, null, true);
+  // дозатор средства для посуды: тонкий носик из стены рядом со смесителем, кнопка сверху, бутылка 0.5 л спрятана в верхнем шкафу
+  C(0.012, 0.006, 2.075, 1.10, 3.67, mSteel, info.soap, null, [0, 0, Math.PI / 2]);
+  B(2.072, 2.17, 1.094, 1.106, 3.664, 3.676, mSteel, info.soap);
+  B(2.155, 2.165, 1.07, 1.094, 3.665, 3.675, mSteel, info.soap);
+  B(2.12, 2.62, 0.896, 0.9004, 3.185, 3.485, M('hob', '#121212', 0.12, 0.2), info.hob);
+  [2.24, 2.48].forEach(function (x) {
+    const r = new THREE.Mesh(new THREE.RingGeometry(0.075, 0.082, 48), M('hobring', '#5a5a5a', 0.4));
+    r.rotation.x = -Math.PI / 2; r.position.set(x, 0.908, 3.335); scene.add(r);
+  });
+  // сушка для посуды в шкафу над мойкой (посудомойки нет): 2 решётки, вода стекает в поддон
+  { const mWire = M('wire', '#b9bcbe', 0.35, 0.8);
+    [1.62, 2.02].forEach(y => { B(2.08, 2.39, y, y + 0.012, 3.58, 4.04, mWire, info.dryer, null, true);
+      for (let z = 3.60; z < 4.03; z += 0.035) B(2.10, 2.37, y + 0.012, y + 0.09, z, z + 0.004, mWire, info.dryer, null, true); });
+    B(2.08, 2.39, 1.53, 1.545, 3.58, 4.04, M('tray', '#d9d9d9', 0.5), info.dryer, null, true);
+    [3.65, 3.72, 3.79, 3.86].forEach(z => B(2.14, 2.34, 1.632, 1.86, z, z + 0.01, mWhite, info.dryer, null, true)); }
+  // у торцевой стены: чайник
+  B(2.14, 2.40, 0.905, 1.165, 3.225, 3.445, M('airw', '#1c1c1c', 0.45), info.air);
+  B(2.14, 2.40, 1.165, 1.175, 3.225, 3.445, mGraph, info.air, null, true);
+  [[1.94, 2.66], [2.66, 3.11], [3.11, 3.56], [3.56, 4.06], [4.06, 4.42]].forEach(function (m, i) {
+    boxX(2.06, 2.41, 1.5, H - 0.008, m[0], m[1], m[0] === 3.11 ? [2.12] : m[0] === 3.56 ? [] : [1.86, 2.22], info.upper);
+    const f = B(2.41, 2.43, 1.475, H - 0.008, m[0] + 0.002, m[1] - 0.002, mFront, info.upper);
+    if (i % 2) hinge(f, 2.43, 0, m[1] - 0.002, 'y', -1.7); else hinge(f, 2.43, 0, m[0] + 0.002, 'y', 1.7);
+  });
+  B(2.08, 2.40, 1.516, 1.80, 3.13, 3.54, mGraph, info.hood, null, true);
+  [[2.10, 2.20, 1.88, 2.06, 2.74], [2.10, 2.22, 2.236, 2.35, 2.74], [2.10, 2.18, 2.136, 2.30, 3.20], [2.10, 2.22, 1.876, 1.99, 4.10]].forEach(function (b) {
+    B(b[0], b[1], b[2], b[3], b[4], b[4] + 0.30, M('jar', '#d8d2c6', 0.6), info.upper, null, true); });
+  // встроенная телескопическая вытяжка над плитой: выдвижная планка снизу шкафа
+  B(2.08, 2.40, 1.479, 1.50, 3.13, 3.54, mGraph, info.hood);
+  B(2.12, 2.38, 1.477, 1.479, 3.19, 3.48, M('hoodf', '#3a3b3d', 0.6), info.hood, null, true);
+  // блок 4 розетки внутри шкафа под щелью, на задней стенке за укороченными ящиками; фартук чистый
+  B(2.06, 2.066, 0.70, 0.79, 3.15, 3.51, M('sockw', '#f2f0ec', 0.5), info.ksock, null, true);
+  [0.745].forEach(y => [3.195, 3.285, 3.375, 3.465].forEach(z => C(0.024, 0.003, 2.0675, y, z, M('sockh', '#dcd9d3', 0.5), info.ksock, null, [0, 0, Math.PI / 2])));
+  B(2.30, 2.38, 1.485, 1.5, 1.96, 4.40, mGlow, info.led, null, true);
+  strips.push(scene.children[scene.children.length - 1]);
+
+  // робот
+  C(0.17, 0.095, 2.36, 0.0625, 2.885, mWhite, info.robot);
+  C(0.04, 0.012, 2.36, 0.115, 2.885, mGraph, info.robot);
+
+  // диван
+  // низкий светлый диван в тон кашемировых фасадов: букле, мягкие скругления, парит на утопленном дубовом цоколе
+  B(3.02, 4.78, 0, 0.06, 0.18, 0.90, mOak, info.sofa, null, true);
+  B(2.92, 4.88, 0.06, 0.36, 0.10, 0.98, mSofa, info.sofa);
+  B(2.92, 4.88, 0.36, 0.66, 0.08, 0.20, mSofa, info.sofa);
+  B(2.92, 3.06, 0.36, 0.58, 0.10, 0.98, mSofa, info.sofa);
+  B(4.74, 4.88, 0.36, 0.58, 0.10, 0.98, mSofa, info.sofa);
+  B(3.065, 3.897, 0.36, 0.50, 0.36, 0.995, mSofa, info.sofa);
+  B(3.903, 4.735, 0.36, 0.50, 0.36, 0.995, mSofa, info.sofa);
+  B(3.07, 3.895, 0.50, 0.82, 0.20, 0.38, mSofa, info.sofa);
+  B(3.905, 4.73, 0.50, 0.82, 0.20, 0.38, mSofa, info.sofa);
+  B(3.14, 3.56, 0.50, 0.86, 0.38, 0.50, mats.pil1, info.sofa);
+  B(4.36, 4.70, 0.50, 0.80, 0.38, 0.49, mats.pil2, info.sofa);
+  B(5.0, 5.12, 1.35, 1.47, 0.0, 0.12, mGraph, info.bra);
+  B(5.02, 5.10, 1.30, 1.35, 0.03, 0.11, mGlow, info.bra, null, true);
+
+  // рабочее место: стол сдвинут к стене окна (до шторы 5 см), проход у кухни ~1 м
+  B(3.67, 5.07, 0.72, 0.76, 3.84, 4.42, mOak, info.desk);
+  B(3.87, 4.87, 0.62, 0.70, 4.26, 4.40, mGraph, info.desk);
+  B(4.30, 4.44, 1.06, 1.20, 4.37, 4.42, mGraph, info.monitor);
+  const mScr = M('screen', '#18191b', 0.25, 0.2);
+  B(4.03, 4.71, 0.93, 1.33, 4.33, 4.37, mScr, info.monitor);
+  // провода: монитор и ноутбук — в одну щель у стены, дальше в лоток с розетками под столом
+  { const mCab = M('cab', '#151515', 0.6);
+    const cab = (pts, info) => { const c = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)));
+      const m = new THREE.Mesh(new THREE.TubeGeometry(c, 40, 0.0035, 6, false), mCab); m.userData.info = info; m.castShadow = true; pickables.push(m); scene.add(m); };
+    // монитор: питание и USB-C сзади вниз, прямо в щель у стены и в лоток под столом
+    cab([[4.35, 0.95, 4.37], [4.355, 0.88, 4.39], [4.365, 0.80, 4.398], [4.37, 0.762, 4.40], [4.37, 0.66, 4.40]], info.cable);
+    cab([[4.39, 0.95, 4.37], [4.385, 0.88, 4.392], [4.378, 0.80, 4.40], [4.375, 0.762, 4.402], [4.375, 0.66, 4.40]], info.cable);
+    // одна узкая щель-кабельканал вдоль стены под монитором вместо круглых люверсов: туда уходят все провода
+    B(4.22, 4.52, 0.7605, 0.7612, 4.395, 4.412, M('grom', '#111111', 0.6), info.cable, null, true);
+    cab([[4.09, 0.765, 4.02], [4.13, 0.765, 4.05], [4.17, 0.765, 4.16], [4.21, 0.765, 4.30], [4.245, 0.764, 4.385], [4.25, 0.755, 4.403], [4.25, 0.66, 4.40]], info.cable); }
+  B(4.21, 4.63, 0.76, 0.772, 3.92, 4.04, mGraph, info.desk);
+  // ноутбук слева, открыт
+  { const mAlu = M('alu', '#b9bcc0', 0.35, 0.7);
+    B(3.77, 4.09, 0.76, 0.775, 3.90, 4.12, mAlu, info.laptop);
+    const lid = B(-0.16, 0.16, 0, 0.21, -0.006, 0.006, mAlu, info.laptop);
+    lid.geometry.translate(0, 0.105, 0); lid.position.set(3.93, 0.775, 4.12); lid.rotation.x = 0.28;
+    const scr = B(-0.15, 0.15, 0.01, 0.2, -0.0085, -0.006, mScr, info.laptop, null, true);
+    scr.geometry.translate(0, 0.105, -0.00725); scr.position.copy(lid.position); scr.rotation.x = lid.rotation.x; }
+  // кабели: лоток и розетки под столом
+  B(3.89, 4.85, 0.60, 0.62, 4.24, 4.40, mGraph, info.cable);
+  // блок розеток вшит в кабель-лоток (вывод питания из стены прямо в лоток), снизу и сбоку ничего не видно
+  B(4.30, 4.70, 0.62, 0.66, 4.33, 4.39, M('sockblk', '#1c1c1c', 0.6), info.cable, null, true);
+  [4.36, 4.46, 4.56, 4.64].forEach(x => C(0.016, 0.003, x, 0.661, 4.36, M('sockh', '#111111', 0.5), info.cable));
+  B(4.17, 4.67, 0.45, 0.53, 3.35, 3.80, mGraph, info.chair);
+  B(4.19, 4.65, 0.6, 1.08, 3.24, 3.30, mGraph, info.chair);
+  C(0.03, 0.4, 4.42, 0.25, 3.57, mSteel, info.chair);
+  C(0.28, 0.04, 4.42, 0.04, 3.57, mGraph, info.chair);
+
+  // окно: радиатор, бризер, шторы
+  // бризер на простенке между окном и балконной дверью
+  // TION Lite 260×260×130
+  B(5.21, 5.34, 2.0, 2.26, 1.78, 2.04, mWhite, info.breezer);
+  B(5.205, 5.21, 2.03, 2.05, 1.81, 2.01, mGraph, info.breezer, null, true);
+  B(5.22, 5.30, 0.15, 0.65, 0.88, 1.6, mWhite, info.radiator);
+  C(0.016, 0.04, 5.26, 0.55, 0.86, mSteel, info.radiator, null, [Math.PI / 2, 0, 0]);
+  C(0.028, 0.075, 5.26, 0.55, 0.80, mWhite, info.radiator, null, [Math.PI / 2, 0, 0]);
+  B(5.25, 5.27, 0.565, 0.575, 0.77, 0.79, M('trvd', '#2b2b2b', 0.3), info.radiator, null, true);
+  // ниша в натяжном потолке под карниз: шторы уходят прямо в потолок, карниза не видно
+  { const g = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 4.42), M('niche', '#2a2826', 0.9));
+    g.rotation.x = Math.PI / 2; g.position.set(5.20, H - 0.001, 2.21); g.userData.info = info.curtain; ceilG.add(g); }
+  const tulle = B(5.12, 5.125, 0.02, H, 0.05, 4.37, mTulle, info.curtain, null, true);
+  tulle.renderOrder = 3;
+  function blackoutPanel(z0, dir, len) {
+    const g = new THREE.BoxGeometry(0.1, H - 0.02, len);
+    g.translate(0, 0, dir * len / 2);
+    const m = new THREE.Mesh(g, mBlack);
+    m.position.set(5.22, (H - 0.02) / 2 + 0.02, z0);
+    m.castShadow = true; m.receiveShadow = true;
+    m.userData.info = info.curtain; pickables.push(m); scene.add(m);
+    return m;
+  }
+  // две половины, стык между окнами: левая открывает окно (уходит к дивану), правая — окно и балконную дверь (уходит к столу)
+  const curtains = [blackoutPanel(0.05, 1, 1.88), blackoutPanel(4.37, -1, 2.44)];
+  const OPEN_SCALE = 0.11;
+  curtains.forEach(function (c) { c.scale.z = OPEN_SCALE; });
+
+  // санузел
+  // полотенце на правой от раковины стене (у двери): два графитовых крючка
+  { const mTowel = M('towel', '#ebe3d6', 0.98);
+    C(0.012, 0.04, 0.44, 1.55, 2.104, mGraph, info.towel, null, [Math.PI / 2, 0, 0]);
+    C(0.012, 0.04, 0.56, 1.55, 2.104, mGraph, info.towel, null, [Math.PI / 2, 0, 0]);
+    B(0.36, 0.64, 0.92, 1.54, 2.09, 2.122, mTowel, info.towel); }
+  // короб 15 см над раковиной: сплошной, плитка + плоское зеркало
+  W(0.012, 0.16, 0.86, H, 2.58, 3.46, mTile, info.mirror);
+  // настенная стирально-сушильная машина под столешницей: висит на стене, пол под ней свободный
+  B(0.012, 0.336, 0.17, 0.82, 2.745, 3.295, mWhite, info.washer);
+  C(0.15, 0.02, 0.346, 0.48, 3.02, mGraph, info.washer, null, [0, 0, Math.PI / 2]);
+  C(0.115, 0.022, 0.348, 0.48, 3.02, mMirror, info.washer, null, [0, 0, Math.PI / 2]);
+  B(0.336, 0.341, 0.74, 0.80, 2.80, 3.24, mGraph, info.washer, null, true);
+  B(0.16, 0.62, 0.86, 0.96, 2.66, 3.38, mTile, info.bsink);
+  B(0.24, 0.54, 0.92, 0.961, 2.78, 3.26, mTileD, info.bsink, null, true);
+  // настенный смеситель: излив и ручка из фальш-стены
+  C(0.032, 0.008, 0.164, 1.04, 3.02, mSteel, info.bsink, null, [0, 0, Math.PI / 2]);
+  B(0.164, 0.34, 1.032, 1.048, 3.011, 3.029, mSteel, info.bsink);
+  C(0.022, 0.008, 0.164, 1.04, 3.17, mSteel, info.bsink, null, [0, 0, Math.PI / 2]);
+  B(0.164, 0.25, 1.035, 1.045, 3.165, 3.175, mSteel, info.bsink);
+  // ИК-датчик под изливом
+  B(0.31, 0.33, 1.028, 1.032, 3.015, 3.025, M('irs', '#151515', 0.2), info.bsink, null, true);
+  B(0.16, 0.166, 1.14, 2.12, 2.66, 3.38, mMirror, info.mirror);
+  B(0.16, 0.168, 1.12, 1.14, 2.68, 3.36, mGlow, info.mirror, null, true);
+  strips.push(scene.children[scene.children.length - 1]);
+  // напольный приставной унитаз со встроенным бачком, без инсталляции
+  const bowl = C(0.185, 0.16, 1.36, 0.33, 3.98, mWhite, info.toilet);
+  bowl.geometry = new THREE.CylinderGeometry(0.185, 0.13, 0.16, 48); bowl.scale.z = 1.4;
+  const ped = C(0.12, 0.25, 1.36, 0.125, 4.04, mWhite, info.toilet); ped.scale.z = 1.6;
+  const lid = C(0.188, 0.025, 1.36, 0.425, 3.98, mWhite, info.toilet); lid.scale.z = 1.4;
+  // умный унитаз: вся механика в низком корпусе сразу за чашей, сверху ничего
+  const rear = C(0.15, 0.40, 1.36, 0.20, 4.22, mWhite, info.toilet); rear.scale.x = 1.15; rear.scale.z = 1.25;
+  B(1.19, 1.53, 0, 0.40, 4.26, 4.408, mWhite, info.toilet);
+  B(1.18, 1.54, 0.40, 0.43, 4.12, 4.408, mWhite, info.toilet);
+  B(1.545, 1.55, 0.30, 0.36, 4.20, 4.30, mSteel, info.toilet, null, true);
+  // стекло душа: одна панель 10 мм без штанги, профиль в стене и утопленный в пол
+  const gl1 = B(0.012, 0.62, 0, 2.0, 3.49, 3.50, mFluted, info.glass, null, true); gl1.renderOrder = 3;
+  B(0.012, 0.024, 0, 2.0, 3.485, 3.505, mGraph, info.glass, null, true);
+  // тропическая лейка заподлицо с потолком: светлая сатиновая панель с форсунками (не тёмный металл)
+  { const mRain = M('rain', '#e9eaea', 0.35, 0.25, { emissive: new THREE.Color('#e9e6e0').convertSRGBToLinear(), emissiveIntensity: 0.25 });
+    B(0.32, 0.62, H - 0.006, H - 0.001, 3.81, 4.11, mRain, info.rain, ceilG);
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++)
+      C(0.006, 0.001, 0.37 + i * 0.04, H - 0.0065, 3.86 + j * 0.04, mGraph, info.rain, ceilG); }
+  // одна ручка скрытого монтажа у входа в душ, вне струи: поворот — вода и температура, нажатие — переключение лейка/тропик/излив
+  // электронный термостат: плоская сенсорная панель из чёрного стекла с экраном температуры
+  B(0.012, 0.02, 1.10, 1.30, 3.61, 3.73, M('touchp', '#0e0e0f', 0.08, 0.3), info.mix);
+  B(0.02, 0.021, 1.24, 1.27, 3.645, 3.695, M('tdisp', '#f3c98b', 0.5, 0, { emissive: '#f3c98b', emissiveIntensity: 0.8 }), info.mix, null, true);
+  [3.635, 3.67, 3.705].forEach(z => C(0.009, 0.002, 0.021, 1.16, z, M('tbtn', '#9a9a9a', 0.4), info.mix, null, [0, 0, Math.PI / 2]));
+  // излив из стены для омовения (руки до локтей, лицо) на 105 см
+  C(0.028, 0.006, 0.015, 1.05, 4.06, mSteel, info.wudu, null, [0, 0, Math.PI / 2]);
+  B(0.012, 0.20, 1.04, 1.06, 4.05, 4.07, mSteel, info.wudu);
+  B(0.17, 0.19, 1.036, 1.04, 4.055, 4.065, M('irs', '#151515', 0.2), info.wudu, null, true);
+  // ручная лейка на штанге 90–190 см (ноги, рост любой)
+  C(0.009, 1.0, 0.03, 1.40, 4.33, mSteel, info.hand);
+  B(0.02, 0.06, 1.30, 1.34, 4.31, 4.35, mGraph, info.hand);
+  C(0.022, 0.22, 0.07, 1.22, 4.33, mSteel, info.hand);
+
+  // Запекаем затенение от соседних поверхностей в один UV-атлас.
+  function bakeContacts() {
+    scene.updateMatrixWorld(true);
+    const faces=[], obstacles=[], N=1024, data=new Uint8Array(N*N).fill(255);
+    scene.traverse(m=>{
+      if(!m.isMesh || m.material.transparent || m.material===mGlow) return;
+      const box=new THREE.Box3().setFromObject(m);
+      const lo=box.min.toArray(), hi=box.max.toArray();
+      if(m!==floor) obstacles.push({m,lo,hi});
+      if(m!==floor && m.geometry.type!=='BoxGeometry') return;
+      const g=m.geometry, uv=new THREE.BufferAttribute(new Float32Array(g.attributes.position.count*2),2);
+      g.setAttribute('uv2',uv);
+      const border=new THREE.BufferAttribute(new Float32Array(uv.count*4),4);
+      if(m.material.onBeforeCompile!==THREE.Material.prototype.onBeforeCompile) g.setAttribute('border',border);
+      for(let i=0;i<uv.count;i+=4) {
+        const point=k=>new THREE.Vector3().fromBufferAttribute(g.attributes.position,i+k).applyMatrix4(m.matrixWorld);
+        const p=point(0), dx=point(1).sub(p), dy=point(2).sub(p);
+        const axis=v=>v.toArray().findIndex(x=>Math.abs(x)>.00001);
+        const u=axis(dx), v=axis(dy), k=3-u-v;
+        const sign=new THREE.Vector3().crossVectors(dy,dx).getComponent(k)>0?1:-1;
+        for(let j=0;j<4;j++) {
+          const a=dx.length()*(j%2), b=dy.length()*(j>>1);
+          border.setXYZW(i+j,a,b,dx.length()-a,dy.length()-b);
+        }
+        faces.push({m,uv,i,p:p.toArray(),u,v,k,sign,w:dx.getComponent(u),h:dy.getComponent(v)});
+      }
+    });
+    faces.sort((a,b)=>Math.abs(b.h)-Math.abs(a.h));
+    let x,y,row;
+    for(let density=42;density>0;density-=3) {
+      x=y=row=0;
+      for(const f of faces) {
+        f.W=Math.ceil(Math.abs(f.w)*density)+1; f.H=Math.ceil(Math.abs(f.h)*density)+1;
+        if(x+f.W+2>N){x=0;y+=row;row=0;}
+        f.x=x+1; f.y=y+1; x+=f.W+2; row=Math.max(row,f.H+2);
+      }
+      if(y+row<=N) break;
+    }
+    const atlas=new THREE.DataTexture(data,N,N,THREE.LuminanceFormat);
+    atlas.minFilter=atlas.magFilter=THREE.LinearFilter;
+    atlas.needsUpdate=true;
+    for(const f of faces) {
+      const {m,uv,i,p,u,v,k,sign,w,h,W,H,x,y}=f;
+      m.material.aoMap=atlas;
+      for(let j=0;j<4;j++) uv.setXY(i+j,(x+.5+(j%2)*(W-1))/N,(y+.5+(j>>1)*(H-1))/N);
+      const shade=new Float32Array(W*H);
+      for(const {m:other,lo,hi} of obstacles) {
+        if(other===m) continue;
+        const gap=Math.max(0,sign>0?lo[k]-p[k]:p[k]-hi[k]);
+        const rise=sign>0?hi[k]-p[k]:p[k]-lo[k];
+        if(rise<.004 || gap>.44) continue;
+        const radius=Math.min(.46,.052+rise*.32+gap*.45);
+        if(hi[u]+radius<Math.min(p[u],p[u]+w)||lo[u]-radius>Math.max(p[u],p[u]+w)||
+           hi[v]+radius<Math.min(p[v],p[v]+h)||lo[v]-radius>Math.max(p[v],p[v]+h)) continue;
+        const weight=Math.min(1,(hi[u]-lo[u]+.03)/radius*2,(hi[v]-lo[v]+.03)/radius*2)*Math.exp(-gap*6);
+        for(let b=0;b<H;b++) {
+          const t=p[v]+h*b/(H-1), dv=Math.max(0,lo[v]-t,t-hi[v]);
+          if(dv>radius) continue;
+          for(let a=0;a<W;a++) {
+            const q=p[u]+w*a/(W-1), du=Math.max(0,lo[u]-q,q-hi[u]);
+            const d=Math.sqrt(du*du+dv*dv)/radius;
+            if(d<1) shade[b*W+a]+=weight*(1-d)*(1-d)*(.43+.62*Math.exp(-d*12));
+          }
+        }
+      }
+      for(let b=0;b<H;b++) for(let a=0;a<W;a++)
+        data[(y+b)*N+x+a]=Math.round(255*Math.exp(-Math.min(2.4,shade[b*W+a])));
+    }
+  }
+  bakeContacts();
+
+  // Камера за зеркалом. Ближняя плоскость совпадает с лицевой стороной,
+  // поэтому зазеркалье отсекается без глобальных секущих плоскостей.
+  const mirrors=pickables.filter(m=>m.material===mMirror);
+  const reflection=new THREE.PerspectiveCamera();
+  const target=new THREE.WebGLRenderTarget(256,512);
+  const silver=new THREE.MeshBasicMaterial({map:target.texture,color:0xe0e5e6,toneMapped:false});
+  const frustum=new THREE.Frustum(), vp=new THREE.Matrix4();
+  scene.updateMatrixWorld(true);
+  for(const m of mirrors) {
+    m.userData.bounds=new THREE.Box3().setFromObject(m);
+    const uv=m.geometry.attributes.uv;
+    for(let i=0;i<uv.count;i++) uv.setXY(i,i%2,1-(i>>1));
+  }
+  function reflect() {
+    camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    const eye=camera.position;
+    for(const m of mirrors) m.material=mMirror;
+    if(eye.y>H || eye.x>4.5) return;
+    const m=mirrors.find(m=>{
+      const {min,max}=m.userData.bounds;
+      return !(m.userData.door && m.userData.door.t>.01) && eye.x>max.x+.02 && frustum.intersectsBox(m.userData.bounds) &&
+        (max.x>0 ? eye.z>2.06 && eye.x<1.8 : eye.z<2.06 && eye.z>.86);
+    });
+    if(!m) return;
+    const {min,max}=m.userData.bounds, d=eye.x-max.x;
+    reflection.position.set(max.x-d,eye.y,eye.z);
+    reflection.rotation.y=-Math.PI/2;
+    reflection.projectionMatrix.makePerspective(min.z-eye.z,max.z-eye.z,max.y-eye.y,min.y-eye.y,d+.001,18);
+    reflection.projectionMatrixInverse.copy(reflection.projectionMatrix).invert();
+    m.visible=false;
+    renderer.setRenderTarget(target);
+    renderer.render(scene,reflection);
+    renderer.setRenderTarget(null);
+    m.visible=true; m.material=silver;
+  }
+
+  // подписи помещений на полу
+  function label(text, sub, x, z, w) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 160;
+    const g = c.getContext('2d');
+    g.fillStyle = 'rgba(60,48,36,0.55)';
+    g.font = '600 54px Onest, Segoe UI, sans-serif';
+    g.textAlign = 'center'; g.fillText(text, 256, 72);
+    if (sub) { g.font = '500 40px Onest, Segoe UI, sans-serif'; g.fillText(sub, 256, 128); }
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 8;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 160 / 512), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.position.set(x, 0.02, z); m.renderOrder = 1; scene.add(m);
+  }
+  function labels() {
+    dirty=true;
+    label('Жилая комната', '14.63 м²', 3.9, 1.95, 1.4);
+    label('Прихожая + гардероб', '≈3.9 м²', 0.95, 1.4, 0.95);
+    label('С/У', '3.74 м²', 1.38, 3.2, 0.6);
+    label('Балкон', '2.20 м²', 6.0, 3.1, 0.75);
+  }
+  const shot = !!location.hash;
+  if (shot) document.head.insertAdjacentHTML('beforeend', '<style>body>*:not(#app),#app>*:not(canvas){display:none!important}</style>');
+  else if (document.fonts && document.fonts.ready) document.fonts.ready.then(labels, labels); else labels();
+
+  // свет
+  const hemi = new THREE.HemisphereLight(0xfff6ea, 0xb9a891, 0.55);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xfff0db, 1.6);
+  sun.position.set(11, 7.5, 0.8);
+  sun.target.position.set(3.2, 0, 2.6);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -4; sun.shadow.camera.right = 4;
+  sun.shadow.camera.top = 4.8; sun.shadow.camera.bottom = -3.2;
+  sun.shadow.camera.near=3; sun.shadow.camera.far=16;
+  sun.shadow.bias = -0.00016; sun.shadow.normalBias = 0.006;
+  scene.add(sun); scene.add(sun.target);
+  const warm = 0xffce98;
+  const lamps = [
+    [3.7, 2.4, 0.4, .08, 4.5, 1.35], [3.7, 2.4, 4.0, .12, 4.5, 1.3], [5.0, 2.4, 2.2, .28, 4.5, 1.2],
+    [2.35, 1.4, 3.5, .085, 2.4, .19], [1.0, 2.4, 1.4, .68, 3, 1.35], [0.9, 2.4, 3.2, 1.08, 3.2, 1.6],
+    [5.06, 1.25, 0.25, .025, 2.2, .105], [0.9, 2.3, 0.4, .24, 2.2, .48]
+  ].map(function (p) {
+    const l = new THREE.PointLight(warm, 0, p[4], 2);
+    l.position.set(p[0], p[1], p[2]);
+    l.userData.day=p[3]; l.userData.night=p[5];
+    scene.add(l); return l;
+  });
+
+  let evening = false;
+  function applyLight() {
+    hemi.intensity = evening ? .09 : .39;
+    sun.intensity = evening ? 0 : 2.45;
+    lamps.forEach(l=>{ l.intensity = evening ? l.userData.night : l.userData.day; });
+    mGlass.emissiveIntensity=evening ? .025:7.5;
+    mGlass.opacity=evening ? .28:.94;
+    mTulle.emissiveIntensity=evening ? .02:.54;
+    mGlow.emissiveIntensity = evening ? 3.2 : 0.4;
+    mSpot.emissiveIntensity = evening ? 6 : 0.8;
+    mCeil.emissiveIntensity = evening ? 0.22 : 0.55;
+    mLine.emissiveIntensity = evening ? 4 : 0.6;
+    scene.environment = evening ? envNight : envDay;
+    renderer.toneMappingExposure = evening ? 1.15 : .92;
+  }
+  applyLight();
+
+  // виды камеры
+  const views = {
+    all: [[-1.6, 7.6, 8.8], [3.0, 0, 2.2]],
+    plan: [[3.05, 11.5, 2.22], [3.05, 0, 2.2]],
+    ceiling: [[3.7, 0.25, 3.3], [3.3, 2.3, 1.4]],
+    ceilbath: [[1.4, 0.5, 2.3], [0.5, 2.65, 3.7]],
+    room: [[5.05, 1.65, 4.15], [3.3, 0.7, 0.6]],
+    kitchen: [[4.7, 1.65, 2.1], [2.2, 1.0, 3.5]],
+    ka: [[3.45, 1.45, 2.55], [2.06, 1.0, 3.2]],
+    kf: [[3.7, 1.35, 1.75], [2.4, 0.6, 2.5]],
+    kg: [[2.55, 1.25, 2.75], [2.08, 0.9, 3.0]],
+    kz: [[3.4, 1.4, 2.6], [2.2, 1.1, 2.1]],
+    kt: [[4.2, 1.6, 2.6], [2.4, 2.5, 3.4]],
+    kh: [[2.9, 1.3, 0.5], [2.1, 1.0, 2.0]],
+    hw: [[3.6, 1.5, 1.6], [1.0, 1.2, 0.3]],
+    sh: [[1.0, 1.3, 3.3], [0.0, 1.15, 3.8]],
+    bs: [[1.45, 1.35, 3.0], [0.2, 0.8, 2.9]],
+    ic: [[1.2, 1.55, 0.75], [0.25, 1.45, 1.94]],
+    kk: [[3.3, 1.6, 3.4], [2.25, 1.0, 4.35]],
+    kb: [[2.75, 1.05, 3.81], [2.06, 0.85, 3.81]],
+    bc: [[0.9, 1.2, 3.3], [1.1, 2.7, 2.5]],
+    rt: [[4.3, 1.0, 1.6], [5.26, 0.5, 0.9]],
+    desk: [[4.7, 1.55, 2.0], [4.32, 0.85, 4.4]],
+    bath: [[0.62, 1.62, 2.12], [1.15, 0.95, 4.4]],
+    bath2: [[1.0, 1.6, 3.95], [0.25, 1.1, 2.2]],
+    washer: [[1.45, 0.55, 3.55], [0.2, 0.45, 3.0]],
+    sockplan: [[2.7, 7.5, 2.25], [2.7, 0, 2.2]],
+    niche: [[1.3, 1.3, 3.02], [0.0, 1.2, 3.02]],
+    sofa: [[3.48, 1.36, 3.14], [3.87, .77, .35]],
+    hall: [[2.87, 1.51, 1.66], [0.1, 1.1, 1.37]],
+    wr: [[1.95, 1.4, 1.98], [0.3, 1.35, 0.3]]
+  };
+  let tween = null, curView = null;
+  // зона по точке клика: клик по другой зоне переносит камеру туда
+  function zoneOf(p) {
+    if (p.x > 5.34) return 'window';
+    if (p.x < 1.8 && p.z > 2.06) return 'bath';
+    if (p.x < 2.06 && p.z < 2.06) return 'hall';
+    if (p.x < 2.75 && p.z > 1.9) return 'kitchen';
+    if (p.x > 3.8 && p.z > 3.6 && p.y < 1.5) return 'desk';
+    return 'room';
+  }
+  function go(name) {
+    const v = views[name]; curView = name;
+    document.querySelectorAll('[data-view]').forEach(function (x) { x.setAttribute('aria-pressed', String(x.dataset.view === name || (name === 'ceilbath' && x.dataset.view === 'ceiling'))); });
+    const p1 = new THREE.Vector3().fromArray(v[0]), t1 = new THREE.Vector3().fromArray(v[1]);
+    if (reduceMotion) { camera.position.copy(p1); controls.target.copy(t1); controls.update(); return; }
+    tween = { p0: camera.position.clone(), t0: controls.target.clone(), p1: p1, t1: t1, s: performance.now(), d: 900 };
+  }
+  views.window = [[2.6, 1.45, 0.35], [5.34, 1.2, 2.9]];
+  const v0 = views[location.hash.slice(1)] || views.room;
+  curView = views[location.hash.slice(1)] ? location.hash.slice(1) : 'room';
+  camera.position.fromArray(v0[0]);
+  controls.target.fromArray(v0[1]);
+  controls.update();
+  const hv = new URLSearchParams(location.hash.slice(1));
+  if (views[hv.get('view')]) {
+    curView = hv.get('view');
+    camera.position.fromArray(views[hv.get('view')][0]);
+    controls.target.fromArray(views[hv.get('view')][1]);
+    controls.update();
+  }
+  if (hv.get('ui') === '0') document.body.classList.add('shot');
+  if (hv.get('open') === '1') doors.forEach(function (d) { d.on = true; });
+
+  document.querySelectorAll('[data-view]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('[data-view]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      // повторное нажатие «Потолок» — потолок санузла с тропическим душем, и обратно
+      go(b.dataset.view === 'ceiling' && curView === 'ceiling' ? 'ceilbath' : b.dataset.view);
+    });
+  });
+
+  let curtainClosed = false, curtainT = OPEN_SCALE;
+  function toggle(id, fn) {
+    const b = document.getElementById(id);
+    b.addEventListener('click', function () {
+      const on = b.getAttribute('aria-pressed') !== 'true';
+      b.setAttribute('aria-pressed', String(on));
+      dirty=true; renderer.shadowMap.needsUpdate=true; fn(on);
+    });
+  }
+  toggle('t-evening', function (on) { evening = on; applyLight(); });
+  toggle('t-curtain', function (on) { curtainClosed = on; if (reduceMotion) curtainT = on ? 1 : OPEN_SCALE; });
+  toggle('t-walls', function (on) { walls.scale.y = on ? 0.38 : 1; });
+  // режим розеток: цветные метки видны сквозь мебель
+  const sockMarks = [];
+  { const COL = { std: '#f5f5f5', usb: '#3b82f6', ip: '#22d3ee', pow: '#ef4444', net: '#22c55e' };
+    const KIND = { std: 'Обычная', usb: 'С USB-C', ip: 'Влагозащищённая IP44', pow: 'Силовая линия', net: 'Интернет / слаботочка' };
+    const geo = new THREE.SphereGeometry(0.07, 16, 12), mats = {};
+    Object.keys(COL).forEach(function (k) { mats[k] = new THREE.MeshBasicMaterial({ color: COL[k], depthTest: false, transparent: true, opacity: 0.95 }); });
+    function S(x, y, z, k, t, d) {
+      const m = new THREE.Mesh(geo, mats[k]); m.position.set(x, y, z); m.renderOrder = 20; m.visible = false;
+      m.userData.info = I('Розетки · ' + KIND[k], t, d + ' Высота от пола ' + Math.round(y * 100) + ' см.');
+      pickables.push(m); scene.add(m); sockMarks.push(m);
+    }
+    // комната
+    S(2.80, 0.30, 0.03, 'usb', 'У дивана слева', 'Двойная розетка + USB-C, не закрывается подлокотником.');
+    S(5.00, 0.30, 0.03, 'usb', 'У дивана справа', 'Двойная розетка + USB-C, рядом вывод бра.');
+    S(4.30, 0.60, 4.39, 'usb', 'Под столом', 'Блок 3 розетки + USB-C у стены: монитор, ноутбук, лампа.');
+    S(5.32, 1.80, 1.91, 'std', 'Бризер', 'Розетка под бризером на простенке.');
+    S(5.25, 2.62, 0.30, 'std', 'Шторы, левая половина', 'Двойная розетка в потолочной нише: блэкаут + тюль.');
+    S(5.25, 2.62, 4.10, 'std', 'Шторы, правая половина', 'Двойная розетка в потолочной нише: блэкаут + тюль.');
+    S(5.32, 2.40, 0.40, 'pow', 'Резерв кондиционера', 'Линия 2.5 мм², 16 А, под заглушкой.');
+    // кухня
+    S(2.07, 0.745, 3.33, 'std', 'В шкафу под щелью', 'Блок 4 розетки, 16 А, шнуры через щель в столешнице: аэрогриль, чайник, кофемашина.');
+    S(2.10, 0.75, 2.95, 'std', 'Холодильник', 'В соседнем модуле, не за техникой.');
+    S(2.10, 0.30, 2.80, 'std', 'Станция робота', 'Внутри ниши станции, рядом вода и слив.');
+    S(2.10, 0.25, 3.33, 'pow', 'Варочная', 'Клеммник в шкафу под варочной, отдельная линия 4 мм², 25 А.');
+    S(2.10, 0.35, 3.80, 'std', 'Под мойкой', 'Двойная: осмос + блок питания сенсорного смесителя.');
+    S(2.10, 1.95, 3.33, 'std', 'Вытяжка', 'В верхнем шкафу над плитой.');
+    S(2.10, 1.95, 3.85, 'std', 'Подсветка под шкафами', 'Блок питания LED в верхнем шкафу.');
+    // прихожая
+    S(1.80, 1.90, 0.05, 'std', 'Шкаф: роутер и хаб', 'Двойная розетка, вентщель.');
+    S(1.66, 1.90, 0.05, 'net', 'Шкаф: интернет', 'Кабель провайдера от этажного щита до роутера.');
+    S(0.30, 0.30, 0.05, 'std', 'Шкаф: запасная', 'Пылесос, зарядки.');
+    S(0.60, 0.90, 1.92, 'pow', 'Тёплый пол', 'Один термостат Zigbee на весь мат (прихожая + комната, ~1.6 кВт), отдельная линия 2.5 мм² + УЗО 30 мА.');
+    S(0.25, 1.30, 1.92, 'net', 'Домофон', 'Питание + кабель домофона под видеомонитор, заложить до штукатурки.');
+    // санузел
+    S(0.17, 1.0, 2.64, 'ip', 'У раковины', 'Двойная розетка + USB-C на коробе сбоку от зеркала, через УЗО, IP44.');
+    S(0.03, 0.60, 3.02, 'ip', 'Стиралка', 'Отдельная линия 16 А + УЗО, в стене за машиной.');
+    S(1.60, 0.30, 4.39, 'ip', 'Умный унитаз', 'За корпусом унитаза, через УЗО.');
+    S(1.40, 2.20, 2.50, 'pow', 'Водонагреватель', 'Отдельная линия 16 А + УЗО у стояков, за люком.');
+    // балкон
+    S(5.62, 0.40, 3.00, 'ip', 'Балкон', 'Двойная IP44 + вывод света.');
+  }
+  toggle('t-sock', function (on) { sockMarks.forEach(function (m) { m.visible = on; }); document.getElementById('sock-legend').hidden = !on; });
+  if (hv.get('sock') === '1') document.getElementById('t-sock').click();
+  // тёплый пол: зоны мата только на свободном полу, отступ 10 см от стен и мебели; под столом можно (стол на ножках)
+  const heatMarks = [];
+  { const mh = new THREE.MeshBasicMaterial({ color: '#ff7a1a', depthTest: false, transparent: true, opacity: 0.45 });
+    const ms = new THREE.MeshBasicMaterial({ color: '#ff2d2d', depthTest: false });
+    function Z(x0, x1, z0, z1, t) {
+      const a = ((x1 - x0) * (z1 - z0)).toFixed(1);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.004, z1 - z0), mh);
+      m.position.set((x0 + x1) / 2, 0.004, (z0 + z1) / 2); m.renderOrder = 19; m.visible = false;
+      m.userData.info = I('Тёплый пол', t + ' · ' + a + ' м²', 'Электромат ~150 Вт/м² в клею под клеевым кварцвинилом. Не кладём под диван, кухню, шкаф, санузел; от стен и мебели 10 см.');
+      pickables.push(m); scene.add(m); heatMarks.push(m);
+    }
+    Z(0.10, 2.74, 0.70, 1.84, 'Прихожая и проход');
+    Z(2.74, 5.14, 1.08, 4.32, 'Комната: проход у кухни, центр, под столом');
+    const sn = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), ms); sn.position.set(3.9, 0.01, 2.6); sn.renderOrder = 21; sn.visible = false;
+    sn.userData.info = I('Тёплый пол', 'Датчик пола', 'В гофре между витками мата, провод к термостату в прихожей.');
+    pickables.push(sn); scene.add(sn); heatMarks.push(sn); }
+  toggle('t-heat', function (on) { heatMarks.forEach(function (m) { m.visible = on; }); });
+  if (hv.get('heat') === '1') document.getElementById('t-heat').click();
+
+  // выбор предметов
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  let downAt = null;
+  const elK = document.getElementById('info-k'), elT = document.getElementById('info-t'), elD = document.getElementById('info-d');
+  function pick(ev) {
+    const r = renderer.domElement.getBoundingClientRect();
+    ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const visible = pickables.filter(function (m) { return m.visible; });
+    const hit = ray.intersectObjects(visible, false)[0];
+    pick.obj = hit ? hit.object : null; pick.pt = hit ? hit.point : null;
+    return hit ? hit.object.userData.info : null;
+  }
+  renderer.domElement.addEventListener('pointerdown', function (e) { downAt = [e.clientX, e.clientY]; });
+  renderer.domElement.addEventListener('pointerup', function (e) {
+    if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
+    const inf = pick(e);
+    if (!inf) return;
+    const z = zoneOf(pick.pt), same = z === curView || (z === 'bath' && curView === 'bath2') || (z === 'room' && curView === 'sofa');
+    if (!same) go(z);
+    const dr = pick.obj.userData.door;
+    if (dr && same) dr.on = !dr.on;
+    elK.textContent = inf.k; elT.textContent = inf.t; elD.textContent = inf.d || '';
+    elD.hidden = !inf.d;
+  });
+  renderer.domElement.addEventListener('pointermove', function (e) {
+    if (e.buttons) return;
+    renderer.domElement.style.cursor = pick(e) ? 'pointer' : 'grab';
+  });
+
+  function resize() {
+    const w = app.clientWidth, h = app.clientHeight;
+    renderer.setSize(w, h, false);
+    renderer.domElement.style.width = w + 'px';
+    renderer.domElement.style.height = h + 'px';
+    camera.aspect = w / Math.max(h, 1);
+    camera.fov = camera.aspect < 0.8 ? 60 : 45;
+    camera.updateProjectionMatrix(); dirty=true;
+  }
+  new ResizeObserver(resize).observe(app);
+  resize();
+
+  const ease = function (t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+  const touchDisplay=matchMedia('(pointer: coarse)').matches;
+  let lastMotion=-Infinity;
+  controls.addEventListener('change',()=>{lastMotion=performance.now();});
+  // Стены между камерой и точкой обзора скрываются: можно смотреть сквозь них
+  const xrRay = new THREE.Ray(), xrBox = new THREE.Box3(), xrP = new THREE.Vector3();
+  function xray() {
+    const c = camera.position, t = controls.target, d = c.distanceTo(t);
+    xrRay.origin.copy(c);
+    xrRay.direction.copy(t).sub(c).normalize();
+    const inside = c.x > 0 && c.x < 5.34 && c.z > 0 && c.z < 4.42 && c.y < H;
+    // перекрывает обзор: луч камера→цель проходит сквозь объект раньше цели
+    const blocks = function (m, gap) {
+      xrBox.setFromObject(m);
+      if (xrBox.containsPoint(t)) return false;
+      const hit = xrRay.intersectBox(xrBox, xrP);
+      return !!hit && xrP.distanceTo(c) < d - 0.05 && xrBox.distanceToPoint(t) > gap;
+    };
+    let changed = false;
+    // режим «Потолок»: стены и мебель прячутся, виден весь потолок квартиры со всеми спотами
+    const ceilMode = false;
+    const set = function (m, hide) { if (m.visible === hide) { m.visible = !hide; changed = true; } };
+    walls.children.forEach(function (m) {
+      if (m.userData.wall) return;
+      xrBox.setFromObject(m);
+      const lo = xrBox.min, hi = xrBox.max;
+      const outer = (hi.x <= 0.02 && c.x < lo.x) || (lo.x >= 5.33 && c.x > hi.x) || (hi.z <= 0.02 && c.z < lo.z) || (lo.z >= 4.40 && c.z > hi.z);
+      set(m, outer || blocks(m, 0) || ceilMode);
+    });
+    walls.children.forEach(function (m) { if (m.userData.wall) set(m, !m.userData.wall.visible); });
+    // мебель других зон, стоящая между камерой и выбранным местом, тоже прячется
+    pickables.forEach(function (m) {
+      if (m.parent === walls || m.parent === ceilG || m === floor || sockMarks.indexOf(m) >= 0) return;
+      set(m, ceilMode || (inside && blocks(m, 0.9)));
+    });
+    const showCeil = inside && c.y < H - 0.02;
+    if (ceilG.visible !== showCeil) { ceilG.visible = showCeil; changed = true; }
+    if (changed) renderer.shadowMap.needsUpdate = true;
+  }
+  function loop(now) {
+    if (tween) {
+      const k = Math.min(1, (now - tween.s) / tween.d), e = ease(k);
+      camera.position.lerpVectors(tween.p0, tween.p1, e);
+      controls.target.lerpVectors(tween.t0, tween.t1, e);
+      if (k >= 1) tween = null;
+    }
+    if (camera.position.y < 0.12) { camera.position.y = 0.12; dirty = true; }
+    const goal = curtainClosed ? 1 : OPEN_SCALE;
+    if(curtainT!==goal) {
+      curtainT=Math.abs(goal-curtainT)<.001?goal:curtainT+(goal-curtainT)*.1;
+      dirty=true; renderer.shadowMap.needsUpdate=true;
+    }
+    curtains.forEach(function (c) { c.scale.z = curtainT; });
+    doors.forEach(function (d) {
+      const goal = d.on ? 1 : 0;
+      if (d.t === goal) return;
+      d.t = Math.abs(goal - d.t) < 0.003 ? goal : d.t + (goal - d.t) * 0.14;
+      if (d.v) d.g.position.copy(d.p0).addScaledVector(d.v, d.t); else d.g.rotation[d.axis] = d.a * d.t;
+      dirty = true; renderer.shadowMap.needsUpdate = true;
+    });
+    controls.update();
+    if(touchDisplay) {
+      const dpr=now-lastMotion<180 ? Math.min(fullDpr,1.15) : fullDpr;
+      if(renderer.getPixelRatio()!==dpr) {
+        renderer.setPixelRatio(dpr);
+        dirty=true;
+      }
+    }
+    if(dirty) { xray(); reflect(); renderer.render(scene, camera); dirty=false; }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
